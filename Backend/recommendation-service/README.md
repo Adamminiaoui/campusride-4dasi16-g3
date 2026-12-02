@@ -4,7 +4,15 @@ Service FastAPI de recommandation, sans base de donnees, sur le port 8087, enreg
 
 ## Demonstration locale
 
-Depuis ce dossier, sous PowerShell :
+Lancement automatique (demarre Eureka sur 8761 s'il ne tourne pas, cree le .venv si besoin, puis lance le service en DEMO_MODE sur 8087) :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+Options : `-Port 8090` pour un autre port, `-NoDemo` pour le mode reel (necessite `$env:JWT_SECRET`).
+
+Lancement manuel, depuis ce dossier, sous PowerShell :
 
 ```powershell
 python -m venv .venv
@@ -25,6 +33,6 @@ Le DTO Ride et la pagination sont **a confirmer avec l'equipe** : l'adaptateur a
 
 Score : 40 % horaire (ecart de 0 a 180 minutes), 35 % prix (rapport au budget), 25 % reputation (note sur 5). Filtres : villes, date, statut PUBLISHED, budget et places. Les 10 meilleurs resultats sont tries par score decroissant.
 
-La Gateway, le Config Server et la page de recherche ne sont pas implementes dans ce depot. La route a ajouter lorsque la Gateway existe est `Path=/api/recommendations,/api/recommendations/**` vers `lb://recommendation-service`. Les parametres de configuration du service doivent ensuite etre fournis par le Config Server. Aucun appel direct a une base d'un autre service n'est effectue.
+La branche `GATEWAY` fournit la route `Path=/api/recommendations,/api/recommendations/**` vers `lb://recommendation-service`. Swagger unifie utilise `/recommendation-service/openapi.json` et les appels API passent par `/api/recommendations` sur le port 8089. Le Config Server et la page de recherche restent a integrer. Aucun appel direct a une base d'un autre service n'est effectue.
 
 Tests : `.venv\Scripts\python -m pytest -q`. L'API OpenAPI interactive sur `/docs` permet aussi de generer des requetes Postman.
