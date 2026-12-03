@@ -1,5 +1,5 @@
 package tn.campusride.vehicle.controller;
-
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -14,13 +14,15 @@ import java.util.List;
 @RequestMapping("/api/vehicles")
 public class VehicleController {
     private final VehicleRepository vehicles;
+    @Value("${server.port}")
+    private String port;
 
     public VehicleController(VehicleRepository vehicles) {
         this.vehicles = vehicles;
     }
     @GetMapping("/hello")
     public String hello() {
-        return "Vehicle & Driver Service OK";
+        return "Vehicle & Driver Service OK - port " + port;
     }
 
     @PostMapping
