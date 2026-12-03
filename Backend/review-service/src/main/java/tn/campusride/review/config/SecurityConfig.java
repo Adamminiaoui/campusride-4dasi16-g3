@@ -121,6 +121,12 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
 
+                        // Documentation Swagger / OpenAPI accessible sans JWT
+                        .requestMatchers(
+                                "/v3/api-docs", "/v3/api-docs/**",
+                                "/swagger-ui.html", "/swagger-ui/**"
+                        ).permitAll()
+
                         // GET public : avis d'un utilisateur
                         .requestMatchers(
                                 HttpMethod.GET,
