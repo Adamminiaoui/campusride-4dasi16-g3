@@ -31,6 +31,21 @@ Corps : `{"name":"Hammamet","governorate":"Nabeul"}`. Erreurs au format `{status
 
 Le contrat public `GET /api/cities` (via la Gateway) reste a implementer separement. Les noms de champs JSON `name` / `governorate` et la liste des villes sont A CONFIRMER AVEC L'EQUIPE.
 
+## Endpoints internes (profil crud, appels entre services)
+
+Proteges par l'en-tete `X-Internal-Key` : sans cle ou avec une mauvaise cle, reponse 401. Jamais routes par la Gateway.
+La cle se donne par la variable d'environnement `INTERNAL_KEY` (ou `campusride.internal-key=` dans
+`application-local.properties`). Elle n'est jamais commitee. Sans cle configuree, tout `/internal/**` repond 401.
+
+| Methode | Endpoint | Resultat | Consommateurs |
+| --- | --- | --- | --- |
+| GET | `/internal/rides/{id}` | Trajet (200), cle absente (401), introuvable (404), id non numerique (400) | Booking, Review |
+
+Reponse : `{"id":1,"driverId":11,"vehicleId":4,"departureCityId":1,"departureCity":"Tunis","destinationCityId":12,
+"destinationCity":"Sousse","meetingPoint":"...","departureTime":"2026-12-20T08:00:00","pricePerSeat":12.500,
+"totalSeats":4,"availableSeats":3,"status":"PUBLISHED"}`. Noms des champs A CONFIRMER AVEC L'EQUIPE
+(recommendation-service attend `fromCityId` / `toCityId` / `price`) : ils sont definis uniquement dans `RideResponse`.
+
 ## Eureka
 
 `EUREKA_SERVER_URL` change le serveur ; `PORT` change le port. Si le dashboard affiche une mauvaise IP : `--eureka.instance.ip-address=<IP LAN>`.

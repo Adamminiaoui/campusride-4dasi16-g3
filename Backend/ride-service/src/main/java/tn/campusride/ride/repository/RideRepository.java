@@ -1,7 +1,9 @@
 package tn.campusride.ride.repository;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -13,6 +15,10 @@ import tn.campusride.ride.entity.Ride;
 public interface RideRepository extends JpaRepository<Ride, Long>, JpaSpecificationExecutor<Ride> {
 
     List<Ride> findByDriverIdOrderByDepartureTimeDesc(Long driverId);
+
+    /** Charge le trajet et ses deux villes en une requete (les villes sont LAZY). */
+    @EntityGraph(attributePaths = {"departureCity", "destinationCity"})
+    Optional<Ride> findWithCitiesById(Long id);
 
     /**
      * Reservation atomique (regle de gestion) : ne decremente que s'il reste assez de places.

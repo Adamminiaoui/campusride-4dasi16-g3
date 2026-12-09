@@ -28,9 +28,14 @@ public class CrudExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, message);
     }
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
-    ResponseEntity<ApiError> handleInvalidInput(Exception exception) {
-        return error(HttpStatus.BAD_REQUEST, "Requete invalide. Verifiez le format JSON et les champs name et governorate.");
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiError> handleInvalidBody(HttpMessageNotReadableException exception) {
+        return error(HttpStatus.BAD_REQUEST, "Requete invalide. Verifiez le format JSON et les noms des champs.");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ApiError> handleInvalidParameter(MethodArgumentTypeMismatchException exception) {
+        return error(HttpStatus.BAD_REQUEST, "Parametre invalide : " + exception.getName() + " = " + exception.getValue());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
