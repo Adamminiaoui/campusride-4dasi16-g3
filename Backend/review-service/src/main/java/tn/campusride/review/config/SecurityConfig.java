@@ -51,7 +51,7 @@ public class SecurityConfig {
         return decoder;
     }
 
-    // Verification des informations du token
+    // Verification des informations du token JWT
     public static OAuth2TokenValidator<Jwt> tokenValidator(
             String issuer,
             String audience) {
@@ -121,13 +121,21 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
 
-                        // Documentation Swagger / OpenAPI accessible sans JWT
+                        // Interface CRUD HTML accessible sans JWT
                         .requestMatchers(
-                                "/v3/api-docs", "/v3/api-docs/**",
-                                "/swagger-ui.html", "/swagger-ui/**"
+                                HttpMethod.GET,
+                                "/reviews.html"
                         ).permitAll()
 
-                        // GET public : avis d'un utilisateur
+                        // Documentation Swagger / OpenAPI
+                        .requestMatchers(
+                                "/v3/api-docs",
+                                "/v3/api-docs/**",
+                                "/swagger-ui.html",
+                                "/swagger-ui/**"
+                        ).permitAll()
+
+                        // GET public : avis et reputation
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/reviews/user/*",
@@ -138,7 +146,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**")
                         .hasRole("ADMIN")
 
-                        // CREATE : creer un avis
+                        // CREATE : creer un avis ou signaler
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/reviews",
@@ -163,7 +171,7 @@ public class SecurityConfig {
                                 "/api/reviews/{id}"
                         ).authenticated()
 
-                        // Autres routes interdites
+                        // Interdire toutes les autres routes
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(oauth ->
