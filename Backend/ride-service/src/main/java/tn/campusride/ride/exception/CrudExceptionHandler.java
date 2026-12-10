@@ -33,6 +33,11 @@ public class CrudExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "Requete invalide. Verifiez le format JSON et les noms des champs.");
     }
 
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    ResponseEntity<ApiError> handleMissingParameter(org.springframework.web.bind.MissingServletRequestParameterException exception) {
+        return error(HttpStatus.BAD_REQUEST, "Parametre obligatoire absent : " + exception.getParameterName());
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<ApiError> handleInvalidParameter(MethodArgumentTypeMismatchException exception) {
         return error(HttpStatus.BAD_REQUEST, "Parametre invalide : " + exception.getName() + " = " + exception.getValue());

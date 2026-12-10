@@ -40,6 +40,11 @@ La cle se donne par la variable d'environnement `INTERNAL_KEY` (ou `campusride.i
 | Methode | Endpoint | Resultat | Consommateurs |
 | --- | --- | --- | --- |
 | GET | `/internal/rides/{id}` | Trajet (200), cle absente (401), introuvable (404), id non numerique (400) | Booking, Review |
+| GET | `/internal/rides?ids=1,2,3` | Liste triee par id (200). Doublons ignores, ids inconnus absents de la liste. 400 si ids absent, vide, non numerique, negatif ou plus de 100 | Payment, Review |
+| GET | `/internal/rides/active?driverId=` ou `?vehicleId=` | Trajets non clotures (PUBLISHED ou FULL), tries par depart ; liste vide si aucun (200). 400 si aucun critere ou les deux | User (U-B1), Vehicle & Driver (V-S2) |
+
+"Actif" = PUBLISHED ou FULL, meme si l'heure de depart est passee : tant que le conducteur n'a pas cloture le trajet,
+on ne supprime ni son compte ni son vehicule.
 
 Reponse : `{"id":1,"driverId":11,"vehicleId":4,"departureCityId":1,"departureCity":"Tunis","destinationCityId":12,
 "destinationCity":"Sousse","meetingPoint":"...","departureTime":"2026-12-20T08:00:00","pricePerSeat":12.500,

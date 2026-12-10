@@ -1,5 +1,6 @@
 package tn.campusride.ride.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.context.annotation.Profile;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import tn.campusride.ride.entity.Ride;
+import tn.campusride.ride.entity.RideStatus;
 
 @Profile("crud")
 public interface RideRepository extends JpaRepository<Ride, Long>, JpaSpecificationExecutor<Ride> {
@@ -19,6 +21,18 @@ public interface RideRepository extends JpaRepository<Ride, Long>, JpaSpecificat
     /** Charge le trajet et ses deux villes en une requete (les villes sont LAZY). */
     @EntityGraph(attributePaths = {"departureCity", "destinationCity"})
     Optional<Ride> findWithCitiesById(Long id);
+
+    /** Lecture groupee (Payment, Review) : une seule requete pour plusieurs trajets. */
+    @EntityGraph(attributePaths = {"departureCity", "destinationCity"})
+    List<Ride> findWithCitiesByIdInOrderByIdAsc(Collection<Long> ids);
+
+    /** Trajets non clotures d'un conducteur (User U-B1). */
+    @EntityGraph(attributePaths = {"departureCity", "destinationCity"})
+    List<Ride> findByDriverIdAndStatusInOrderByDepartureTimeAsc(Long driverId, Collection<RideStatus> statuses);
+
+    /** Trajets non clotures utilisant un vehicule (Vehicle & Driver V-S2). */
+    @EntityGraph(attributePaths = {"departureCity", "destinationCity"})
+    List<Ride> findByVehicleIdAndStatusInOrderByDepartureTimeAsc(Long vehicleId, Collection<RideStatus> statuses);
 
     /**
      * Reservation atomique (regle de gestion) : ne decremente que s'il reste assez de places.
