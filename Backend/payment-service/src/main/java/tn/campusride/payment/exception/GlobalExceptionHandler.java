@@ -40,10 +40,14 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // -------------------------------------------------------------------------
-    // 404 — Remboursement introuvable
+    // 404 — Ressource introuvable (Refund, Payment, Transaction)
     // -------------------------------------------------------------------------
-    @ExceptionHandler(RefundNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> handleNotFound(RefundNotFoundException ex) {
+    @ExceptionHandler({
+            RefundNotFoundException.class,
+            PaymentNotFoundException.class,
+            TransactionNotFoundException.class
+    })
+    public ResponseEntity<Map<String, Object>> handleNotFound(RuntimeException ex) {
         log.warn("Ressource introuvable : {}", ex.getMessage());
         return build(HttpStatus.NOT_FOUND, ex.getMessage());
     }
