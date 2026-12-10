@@ -43,6 +43,15 @@ La cle se donne par la variable d'environnement `INTERNAL_KEY` (ou `campusride.i
 | GET | `/internal/rides?ids=1,2,3` | Liste triee par id (200). Doublons ignores, ids inconnus absents de la liste. 400 si ids absent, vide, non numerique, negatif ou plus de 100 | Payment, Review |
 | GET | `/internal/rides/active?driverId=` ou `?vehicleId=` | Trajets non clotures (PUBLISHED ou FULL), tries par depart ; liste vide si aucun (200). 400 si aucun critere ou les deux | User (U-B1), Vehicle & Driver (V-S2) |
 
+| PUT | `/internal/rides/{id}/seats` | Corps `{"delta":-2}` = reserver 2 places, `{"delta":2}` = les liberer. 200 + trajet a jour (FULL a 0 place, PUBLISHED sinon). 400 delta absent ou 0 ; 404 ; 409 `RIDE_FULL`, `RIDE_CLOSED`, `RIDE_DEPARTED`, `SEATS_OVERFLOW` | Booking |
+| PUT | `/internal/rides/{id}/status` | Corps `{"status":"CANCELLED","driverId":11}` ou `COMPLETED`. 200 (rejouable : meme demande = 200 sans effet). 400 autre statut ; 403 pas le conducteur ; 404 ; 409 `RIDE_CLOSED` (definitif), `RIDE_NOT_DEPARTED` (cloture avant le depart) | Booking |
+
+Places et statut : chaque ecriture est une seule requete `UPDATE` conditionnelle. Deux reservations simultanees de la
+derniere place ne reussissent pas toutes les deux (teste : 5 demandes en parallele -> 1 x 200, 4 x 409). Pas de
+`SELECT ... FOR UPDATE` : sa syntaxe differe entre MySQL et MariaDB (XAMPP). Liberer des places sur un trajet annule ou
+termine repond 200 sans effet, pour que la compensation de Booking n'echoue jamais. Format des corps A CONFIRMER AVEC LE
+MEMBRE 4. Attention : un PUT /seats rejoue deux fois reserve deux fois ; Booking ne doit le relancer qu'apres un echec.
+
 "Actif" = PUBLISHED ou FULL, meme si l'heure de depart est passee : tant que le conducteur n'a pas cloture le trajet,
 on ne supprime ni son compte ni son vehicule.
 

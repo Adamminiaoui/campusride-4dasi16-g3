@@ -1,5 +1,6 @@
 package tn.campusride.ride.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -36,7 +37,7 @@ public interface RideRepository extends JpaRepository<Ride, Long>, JpaSpecificat
 
     /**
      * Reservation atomique (regle de gestion) : ne decremente que s'il reste assez de places.
-     * Retourne 0 si le trajet est complet ou non PUBLISHED -> le service repond 409 RIDE_FULL.
+     * Retourne 0 si le trajet est complet, non PUBLISHED ou deja parti -> le service repond 409.
      * Le statut est affecte en premier : MySQL evalue les SET de gauche a droite.
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -49,8 +50,27 @@ public interface RideRepository extends JpaRepository<Ride, Long>, JpaSpecificat
              where r.id = :id
                and r.status = tn.campusride.ride.entity.RideStatus.PUBLISHED
                and r.availableSeats >= :n
+               and r.departureTime > :now
             """)
-    int reserveSeats(@Param("id") Long id, @Param("n") int n);
+    int reserveSeats(@Param("id") Long id, @Param("n") int n, @Param("now") LocalDateTime now);
+
+    /**
+     * Passage atomique a CANCELLED ou COMPLETED, seulement depuis un trajet non cloture.
+     * Pas de SELECT ... FOR UPDATE : cette syntaxe differe entre MySQL et MariaDB (XAMPP).
+     * Pour COMPLETED, la condition sur l'heure de depart est verifiee dans la meme requete.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Ride r
+               set r.status = :target
+             where r.id = :id
+               and r.driverId = :driverId
+               and r.status in (tn.campusride.ride.entity.RideStatus.PUBLISHED,
+                                tn.campusride.ride.entity.RideStatus.FULL)
+               and (:target <> tn.campusride.ride.entity.RideStatus.COMPLETED or r.departureTime <= :now)
+            """)
+    int closeRide(@Param("id") Long id, @Param("driverId") Long driverId,
+                  @Param("target") RideStatus target, @Param("now") LocalDateTime now);
 
     /** Liberation atomique : ne depasse jamais totalSeats et repasse a PUBLISHED. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

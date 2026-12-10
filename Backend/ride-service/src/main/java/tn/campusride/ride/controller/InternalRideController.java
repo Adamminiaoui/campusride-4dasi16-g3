@@ -9,11 +9,17 @@ import java.util.List;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tn.campusride.ride.dto.RideResponse;
 import tn.campusride.ride.security.InternalKeyFilter;
+import tn.campusride.ride.dto.SeatsRequest;
+import tn.campusride.ride.dto.StatusRequest;
+import tn.campusride.ride.service.RideCommandService;
 import tn.campusride.ride.service.RideQueryService;
 
 /** Endpoints internes : appeles par les autres services, jamais routes par la Gateway. */
@@ -23,8 +29,43 @@ import tn.campusride.ride.service.RideQueryService;
 @Tag(name = "Trajets (interne)", description = "Reserve aux microservices : en-tete X-Internal-Key obligatoire")
 public class InternalRideController {
     private final RideQueryService service;
+    private final RideCommandService commands;
 
-    public InternalRideController(RideQueryService service) { this.service = service; }
+    public InternalRideController(RideQueryService service, RideCommandService commands) {
+        this.service = service;
+        this.commands = commands;
+    }
+
+    @Operation(summary = "Reserver (delta < 0) ou liberer (delta > 0) des places",
+            description = "Corps : {\"delta\": -2} pour reserver 2 places, {\"delta\": 2} pour les liberer. "
+                    + "Reservation atomique : deux demandes simultanees de la derniere place ne reussissent pas toutes "
+                    + "les deux. Liberer sur un trajet annule ou termine repond 200 sans effet. Consommateur : Booking.")
+    @Parameter(name = InternalKeyFilter.HEADER, in = ParameterIn.HEADER, required = true)
+    @ApiResponse(responseCode = "200", description = "Places mises a jour (statut FULL ou PUBLISHED recalcule)")
+    @ApiResponse(responseCode = "400", description = "delta absent ou egal a 0")
+    @ApiResponse(responseCode = "401", description = "Cle interne absente ou invalide")
+    @ApiResponse(responseCode = "404", description = "Trajet introuvable")
+    @ApiResponse(responseCode = "409", description = "RIDE_FULL, RIDE_CLOSED, RIDE_DEPARTED ou SEATS_OVERFLOW")
+    @PutMapping("/{id}/seats")
+    public RideResponse changeSeats(@PathVariable("id") Long id, @Valid @RequestBody SeatsRequest request) {
+        return commands.changeSeats(id, request);
+    }
+
+    @Operation(summary = "Annuler (CANCELLED) ou cloturer (COMPLETED) un trajet, a la demande du conducteur",
+            description = "Corps : {\"status\":\"CANCELLED\",\"driverId\":11}. Rejouable : une demande identique "
+                    + "sur un trajet deja dans ce statut repond 200 sans effet. Cloture seulement apres l'heure de depart. "
+                    + "Consommateur : Booking (cancel-ride, complete-ride).")
+    @Parameter(name = InternalKeyFilter.HEADER, in = ParameterIn.HEADER, required = true)
+    @ApiResponse(responseCode = "200", description = "Statut applique (ou deja applique)")
+    @ApiResponse(responseCode = "400", description = "Statut absent ou different de CANCELLED / COMPLETED")
+    @ApiResponse(responseCode = "401", description = "Cle interne absente ou invalide")
+    @ApiResponse(responseCode = "403", description = "driverId n'est pas le conducteur du trajet")
+    @ApiResponse(responseCode = "404", description = "Trajet introuvable")
+    @ApiResponse(responseCode = "409", description = "RIDE_CLOSED (statut definitif) ou RIDE_NOT_DEPARTED")
+    @PutMapping("/{id}/status")
+    public RideResponse changeStatus(@PathVariable("id") Long id, @Valid @RequestBody StatusRequest request) {
+        return commands.changeStatus(id, request);
+    }
 
     @Operation(summary = "Lire un trajet (statut, prix, conducteur, date)",
             description = "Consommateurs : Booking (B-B1, B-B2), Review (W-B1).")
