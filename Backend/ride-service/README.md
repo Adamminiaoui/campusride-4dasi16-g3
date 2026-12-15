@@ -97,4 +97,17 @@ meme que User et Booking), `INTERNAL_API_KEY`.
 
 ## Eureka
 
-`EUREKA_SERVER_URL` change le serveur ; `PORT` change le port. Si le dashboard affiche une mauvaise IP : `--eureka.instance.ip-address=<IP LAN>`.
+`EUREKA_SERVER_URL` change le serveur ; `PORT` change le port. L'adresse annoncee a Eureka n'est plus ecrite en dur :
+elle est detectee sur la carte reseau dont l'adresse commence par `10.71.` (`RIDE_PREFERRED_NETWORK` pour un autre
+reseau). Sans ce filtre, un PC avec des cartes virtuelles (VirtualBox, VMware, WSL) annonce une adresse 192.168.x que
+la Gateway ne peut pas joindre. `RIDE_ADVERTISED_ADDRESS=<IP>` force l'adresse si besoin.
+
+## Endpoints publics via la Gateway (profil crud)
+
+| Methode | Endpoint | Jeton | Resultat |
+| --- | --- | --- | --- |
+| GET | `/api/cities` | non | Liste des villes triee par nom (200) |
+| GET | `/api/cities/{id}` | non | Ville (200, 404) |
+| POST | `/api/rides` | oui, role DRIVER | R-S1, voir plus haut |
+
+`/dev/cities` et `/crud` restent locaux (outils de developpement) : ils ne passent pas par la Gateway.
