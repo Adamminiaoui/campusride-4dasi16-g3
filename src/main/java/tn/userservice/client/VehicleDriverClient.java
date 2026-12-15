@@ -1,7 +1,7 @@
 package tn.userservice.client;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -14,9 +14,9 @@ public class VehicleDriverClient {
     private final RestClient restClient;
 
     public VehicleDriverClient(
-            @Qualifier("vehicleServiceRestClientBuilder") RestClient.Builder builder,
+            @LoadBalanced RestClient.Builder builder,
             @Value("${campusride.vehicle-service-url:http://vehicle-driver-service}") String baseUrl) {
-        this.restClient = builder.baseUrl(baseUrl).build();
+        this.restClient = builder.clone().baseUrl(baseUrl).build();
     }
 
     public DriverStatusResponse getDriverStatus(Long userId) {
