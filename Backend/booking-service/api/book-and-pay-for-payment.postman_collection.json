@@ -1,0 +1,339 @@
+{
+  "info": {
+    "name": "CampusRide - Book and pay (Booking + Payment, B-B1)",
+    "description": "Run from the Payment PC. Tests B-B1 through the Gateway, then checks the result in Payment and Booking.\n\nSet two collection variables before running (never commit them):\n- jwtSecret: the team JWT_SECRET (the collection makes the tokens itself)\n- internalKey: the shared X-Internal-Key\n\nRe-running: passenger {{passengerId}} then already has an active booking (request 1 gives 409). Set passengerId to another free passenger (6, 5...) and run again.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Builds a test JWT for the passenger named in the X-Test-User header, signed with the team secret.",
+          "// Requests without X-Test-User are sent without a token.",
+          "const user = pm.request.headers.get('X-Test-User');",
+          "if (!user) return;",
+          "pm.request.headers.remove('X-Test-User');",
+          "const secret = pm.variables.get('jwtSecret');",
+          "if (!secret) throw new Error('Set the collection variable jwtSecret (the team JWT_SECRET).');",
+          "const CryptoJS = require('crypto-js');",
+          "const b64url = w => CryptoJS.enc.Base64.stringify(w).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+          "const json = o => b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(o)));",
+          "const userId = Number(pm.variables.replaceIn(user));",
+          "const now = Math.floor(Date.now() / 1000);",
+          "const unsigned = json({ alg: 'HS256', typ: 'JWT' }) + '.' +",
+          "  json({ sub: String(userId), userId: userId, roles: ['PASSENGER'], iat: now, exp: now + 3600 });",
+          "const token = unsigned + '.' + b64url(CryptoJS.HmacSHA256(unsigned, secret));",
+          "pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://10.71.100.175:8089"
+    },
+    {
+      "key": "bookingInternalUrl",
+      "value": "http://10.71.100.175:8094"
+    },
+    {
+      "key": "paymentUrl",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "jwtSecret",
+      "value": ""
+    },
+    {
+      "key": "internalKey",
+      "value": ""
+    },
+    {
+      "key": "passengerId",
+      "value": "8"
+    },
+    {
+      "key": "declinedPassengerId",
+      "value": "6"
+    },
+    {
+      "key": "disabledPassengerId",
+      "value": "7"
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Book and pay, valid card -> 201 CONFIRMED",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Test-User",
+            "value": "{{passengerId}}",
+            "description": "Passenger id: the collection turns it into a JWT"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{gatewayUrl}}/api/bookings",
+        "description": "B-B1 through the Gateway. Booking checks the ride, reserves the seat, then calls Payment POST /internal/payments.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\": 2, \"seats\": 1, \"cardNumber\": \"4242424242424242\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+              "const r = pm.response.json();",
+              "pm.test(\"Booking CONFIRMED for the passenger of the token\", () => {",
+              "  pm.expect(r.booking.status).to.eql(\"CONFIRMED\");",
+              "  pm.expect(r.booking.passengerId).to.eql(Number(pm.collectionVariables.get(\"passengerId\")));",
+              "});",
+              "pm.test(\"Price from Ride: 1 seat x 5.000 = 5.00\", () => pm.expect(Number(r.booking.totalPrice)).to.eql(5));",
+              "pm.test(\"Paid by Payment, only the last 4 digits returned\", () => {",
+              "  pm.expect(r.payment.status).to.eql(\"COMPLETED\");",
+              "  pm.expect(r.payment.cardLast4).to.eql(\"4242\");",
+              "  pm.expect(pm.response.text()).to.not.include(\"4242424242424242\");",
+              "});",
+              "pm.collectionVariables.set(\"bookingId\", r.booking.id);",
+              "pm.collectionVariables.set(\"paymentId\", r.payment.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Payment side: the payment of this booking -> 200 COMPLETED",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{internalKey}}"
+          }
+        ],
+        "url": "{{paymentUrl}}/internal/payments/booking/{{bookingId}}",
+        "description": "Payment's own endpoint, to see that Booking really created the payment."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const p = pm.response.json();",
+              "pm.test(\"Same payment, same payer, 5.00, COMPLETED\", () => {",
+              "  pm.expect(p.id).to.eql(Number(pm.collectionVariables.get(\"paymentId\")));",
+              "  pm.expect(p.payerId).to.eql(Number(pm.collectionVariables.get(\"passengerId\")));",
+              "  pm.expect(Number(p.amount)).to.eql(5);",
+              "  pm.expect(p.status).to.eql(\"COMPLETED\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Booking side: the booking -> 200 CONFIRMED",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{internalKey}}"
+          }
+        ],
+        "url": "{{bookingInternalUrl}}/internal/bookings/{{bookingId}}",
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CONFIRMED\", () => pm.expect(pm.response.json().status).to.eql(\"CONFIRMED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Same passenger, same ride again -> 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Test-User",
+            "value": "{{passengerId}}",
+            "description": "Passenger id: the collection turns it into a JWT"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{gatewayUrl}}/api/bookings",
+        "description": "Refused before any payment: no second charge.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\": 2, \"seats\": 1, \"cardNumber\": \"4242424242424242\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409 Conflict (already an active booking)\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Card ending in 0002 -> 402, nothing charged",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Test-User",
+            "value": "{{declinedPassengerId}}",
+            "description": "Passenger id: the collection turns it into a JWT"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{gatewayUrl}}/api/bookings",
+        "description": "Payment refuses the card. Booking gives the seat back and cancels the booking.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\": 2, \"seats\": 1, \"cardNumber\": \"4000000000000002\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"402 Payment Required\", () => pm.response.to.have.status(402));",
+              "pm.test(\"Team error format\", () => [\"status\",\"error\",\"message\",\"timestamp\"].forEach(f => pm.expect(pm.response.json()).to.have.property(f)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Disabled passenger -> 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Test-User",
+            "value": "{{disabledPassengerId}}",
+            "description": "Passenger id: the collection turns it into a JWT"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{gatewayUrl}}/api/bookings",
+        "description": "User 7 is DISABLED in User: Payment answers 403, Booking cancels and gives the seat back.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\": 2, \"seats\": 1, \"cardNumber\": \"4242424242424242\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403 Forbidden (Payment found the account DISABLED)\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Without a token -> 401",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{gatewayUrl}}/api/bookings",
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\": 2, \"seats\": 1, \"cardNumber\": \"4242424242424242\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401 Unauthorized\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

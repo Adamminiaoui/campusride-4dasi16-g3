@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Réserver un trajet · CampusRide</title>
+<link rel="stylesheet" href="/booking-crud/styles.css">
+<link rel="stylesheet" href="/booking-crud/payer.css">
+<script defer src="/booking-crud/payer.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/crud/payer"><span class="brand-icon" aria-hidden="true">C</span>CampusRide<span class="brand-divider">/</span><span class="brand-section">Covoiturage</span></a>
+  <nav id="session" class="session" hidden>
+    <button class="nav-link" type="button" data-go="view-rides">Trajets</button>
+    <button class="nav-link" type="button" data-go="view-mine">Mes réservations</button>
+    <span class="who-chip"><span id="who"></span></span>
+    <button id="logout" class="button secondary" type="button">Se déconnecter</button>
+  </nav>
+</header>
+
+<main>
+  <ol id="stepper" class="stepper" aria-label="Étapes">
+    <li>Connexion</li><li>Choisir un trajet</li><li>Réserver et payer</li><li>Confirmation</li>
+  </ol>
+  <p id="message" class="notice" role="status" hidden></p>
+
+  <!-- Étape 1 : connexion -->
+  <section id="view-login" class="view">
+    <div class="card form-card login-card">
+      <p class="eyebrow">ÉTAPE 1</p>
+      <h1>Connexion</h1>
+      <p class="subtitle">Connectez-vous avec votre compte CampusRide pour réserver un trajet.</p>
+      <form id="login">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button class="button primary full">Se connecter</button>
+      </form>
+      <details class="token-paste">
+        <summary>Mode test : utiliser un jeton</summary>
+        <form id="paste">
+          <label for="token">Jeton généré par New-TestToken.ps1</label>
+          <input id="token" autocomplete="off" required>
+          <button class="button secondary full">Continuer avec ce jeton</button>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <!-- Étape 2 : choisir un trajet -->
+  <section id="view-rides" class="view" hidden>
+    <p class="eyebrow">ÉTAPE 2</p>
+    <h1>Trajets disponibles</h1>
+    <p class="subtitle">Choisissez un trajet. Les trajets marqués « Test » servent à vérifier les refus.</p>
+    <p class="demo-note">Trajets fictifs tant que le service Ride n'est pas branché.</p>
+    <div id="ride-list" class="ride-grid"></div>
+  </section>
+
+  <!-- Étape 3 : réserver et payer -->
+  <section id="view-checkout" class="view" hidden>
+    <p class="eyebrow">ÉTAPE 3</p>
+    <h1>Réserver et payer</h1>
+    <p class="subtitle">Vérifiez le trajet, choisissez vos places et payez.</p>
+    <div class="checkout">
+      <div class="card form-card">
+        <h2>Votre trajet</h2>
+        <dl class="facts" id="ride-summary"></dl>
+        <p id="ride-warning" class="field-help warning" hidden></p>
+      </div>
+      <form id="checkout" class="card form-card">
+        <h2>Paiement</h2>
+        <label for="seats">Nombre de places</label>
+        <input id="seats" type="number" min="1" max="8" value="1" required>
+        <label for="card">Carte bancaire <span>cartes de test</span></label>
+        <select id="card">
+          <option value="4242424242424242">•••• 4242 · acceptée</option>
+          <option value="4000000000000002">•••• 0002 · refusée par la banque</option>
+        </select>
+        <div class="total-line"><span>Total</span><strong id="total">—</strong></div>
+        <p class="field-help">Le montant final est calculé par Booking à partir du prix du trajet. Le numéro de carte n'est jamais enregistré par Booking.</p>
+        <button id="pay" class="button primary full">Payer</button>
+        <button class="button secondary full" type="button" data-go="view-rides">Retour aux trajets</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Étape 4 : confirmation -->
+  <section id="view-result" class="view" hidden>
+    <p class="eyebrow">ÉTAPE 4</p>
+    <h1 id="result-title">Confirmation</h1>
+    <div class="checkout">
+      <div class="card form-card"><h2>Réponse de Booking</h2><div id="result" class="result"></div></div>
+      <div class="card form-card"><h2>Vérification côté Payment</h2><div id="payment-result" class="result">—</div></div>
+    </div>
+    <div class="actions-row">
+      <button class="button primary" type="button" data-go="view-rides">Réserver un autre trajet</button>
+      <button class="button secondary" type="button" data-go="view-mine">Voir mes réservations</button>
+    </div>
+  </section>
+
+  <!-- Mes réservations -->
+  <section id="view-mine" class="view" hidden>
+    <div class="card list-card">
+      <div class="list-heading">
+        <div><h2>Mes réservations</h2><p>Statut chez Booking, paiement chez Payment, et historique.</p></div>
+        <button id="refresh" class="button secondary" type="button">Actualiser</button>
+      </div>
+      <div class="table-scroll"><table><thead><tr><th>RÉSERVATION</th><th>TRAJET</th><th>PLACES</th><th>MONTANT</th><th>STATUT BOOKING</th><th>PAIEMENT (PAYMENT)</th><th>HISTORIQUE</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div id="empty" class="empty-state">Aucune réservation pour le moment.</div>
+    </div>
+  </section>
+
+  <footer>CampusRide · Booking → Gateway 8089 → Payment <span><a href="/crud/tables">Tables Booking</a> · <a href="/payment-ui/index.html" target="_blank" rel="noopener">Interface Payment</a></span></footer>
+</main>
+</body>
+</html>

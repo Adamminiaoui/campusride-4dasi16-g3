@@ -1,0 +1,227 @@
+{
+  "info": {
+    "name": "CampusRide - Booking for Payment (P-S2)",
+    "description": "Tests of Booking's internal endpoint GET /internal/bookings/{id}, run from the Payment team's PC.\n\n1. Set the collection variable internalKey to the shared dev key (sent privately, never committed).\n2. Check bookingHost (Booking's PC) and bookingId (a booking Booking created for the test).\n3. Run the collection: every request has its own checks.\n\nThese calls go directly to Booking, never through the Gateway: /internal/** is not exposed there.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "bookingHost",
+      "value": "10.71.100.175"
+    },
+    {
+      "key": "bookingPort",
+      "value": "8094"
+    },
+    {
+      "key": "secondPort",
+      "value": "8096"
+    },
+    {
+      "key": "bookingId",
+      "value": "17"
+    },
+    {
+      "key": "internalKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Existing booking -> 200",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{internalKey}}"
+          }
+        ],
+        "url": {
+          "raw": "http://{{bookingHost}}:{{bookingPort}}/internal/bookings/{{bookingId}}",
+          "protocol": "http",
+          "host": [
+            "{{bookingHost}}"
+          ],
+          "port": "{{bookingPort}}",
+          "path": [
+            "internal",
+            "bookings",
+            "{{bookingId}}"
+          ]
+        },
+        "description": "The answer Payment uses for an admin refund (P-S2)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"Booking {{bookingId}} with the agreed fields\", () => {",
+              "  pm.expect(b.id).to.eql(Number(pm.variables.get(\"bookingId\")));",
+              "  [\"id\",\"rideId\",\"driverId\",\"passengerId\",\"seats\",\"totalPrice\",\"status\",\"createdAt\"].forEach(f => pm.expect(b).to.have.property(f));",
+              "});",
+              "pm.test(\"Status is one of PENDING, CONFIRMED, CANCELLED, COMPLETED\", () =>",
+              "  pm.expect([\"PENDING\",\"CONFIRMED\",\"CANCELLED\",\"COMPLETED\"]).to.include(b.status));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Same booking on the second instance -> 200",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{internalKey}}"
+          }
+        ],
+        "url": {
+          "raw": "http://{{bookingHost}}:{{secondPort}}/internal/bookings/{{bookingId}}",
+          "protocol": "http",
+          "host": [
+            "{{bookingHost}}"
+          ],
+          "port": "{{secondPort}}",
+          "path": [
+            "internal",
+            "bookings",
+            "{{bookingId}}"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"Booking {{bookingId}} with the agreed fields\", () => {",
+              "  pm.expect(b.id).to.eql(Number(pm.variables.get(\"bookingId\")));",
+              "  [\"id\",\"rideId\",\"driverId\",\"passengerId\",\"seats\",\"totalPrice\",\"status\",\"createdAt\"].forEach(f => pm.expect(b).to.have.property(f));",
+              "});",
+              "pm.test(\"Status is one of PENDING, CONFIRMED, CANCELLED, COMPLETED\", () =>",
+              "  pm.expect([\"PENDING\",\"CONFIRMED\",\"CANCELLED\",\"COMPLETED\"]).to.include(b.status));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Unknown booking -> 404",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{internalKey}}"
+          }
+        ],
+        "url": {
+          "raw": "http://{{bookingHost}}:{{bookingPort}}/internal/bookings/999999",
+          "protocol": "http",
+          "host": [
+            "{{bookingHost}}"
+          ],
+          "port": "{{bookingPort}}",
+          "path": [
+            "internal",
+            "bookings",
+            "999999"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404 Not Found\", () => pm.response.to.have.status(404));",
+              "const b = pm.response.json();",
+              "pm.test(\"Team error format\", () => [\"status\",\"error\",\"message\",\"timestamp\"].forEach(f => pm.expect(b).to.have.property(f)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Without the key -> 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://{{bookingHost}}:{{bookingPort}}/internal/bookings/{{bookingId}}",
+          "protocol": "http",
+          "host": [
+            "{{bookingHost}}"
+          ],
+          "port": "{{bookingPort}}",
+          "path": [
+            "internal",
+            "bookings",
+            "{{bookingId}}"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401 Unauthorized\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Invalid id -> 400",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{internalKey}}"
+          }
+        ],
+        "url": {
+          "raw": "http://{{bookingHost}}:{{bookingPort}}/internal/bookings/0",
+          "protocol": "http",
+          "host": [
+            "{{bookingHost}}"
+          ],
+          "port": "{{bookingPort}}",
+          "path": [
+            "internal",
+            "bookings",
+            "0"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

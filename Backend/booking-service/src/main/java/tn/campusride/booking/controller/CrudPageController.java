@@ -12,4 +12,8 @@ public class CrudPageController {
 
     @GetMapping({"/crud/tables", "/crud/tables/"})
     public String tables() { return "forward:/booking-crud/index.html"; }
+
+    /** B-B1 test page: login, book and pay through the Gateway, then check the payment in Payment. */
+    @GetMapping({"/crud/payer", "/crud/payer/"})
+    public String bookAndPay() { return "forward:/booking-crud/payer.html"; }
 }
