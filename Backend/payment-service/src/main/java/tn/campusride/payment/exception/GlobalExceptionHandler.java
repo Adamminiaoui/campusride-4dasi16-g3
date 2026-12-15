@@ -8,9 +8,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -40,12 +42,14 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // -------------------------------------------------------------------------
-    // 404 — Ressource introuvable (Refund, Payment, Transaction)
+    // 404 — Ressource introuvable (Refund, Payment, Transaction, User, Booking)
     // -------------------------------------------------------------------------
     @ExceptionHandler({
             RefundNotFoundException.class,
             PaymentNotFoundException.class,
-            TransactionNotFoundException.class
+            TransactionNotFoundException.class,
+            UserNotFoundException.class,
+            BookingNotFoundException.class
     })
     public ResponseEntity<Map<String, Object>> handleNotFound(RuntimeException ex) {
         log.warn("Ressource introuvable : {}", ex.getMessage());
@@ -53,10 +57,46 @@ public class GlobalExceptionHandler {
     }
 
     // -------------------------------------------------------------------------
-    // 409 — Doublon (vérification applicative)
+    // 403 — Utilisateur désactivé
     // -------------------------------------------------------------------------
-    @ExceptionHandler(DuplicateRefundException.class)
-    public ResponseEntity<Map<String, Object>> handleDuplicate(DuplicateRefundException ex) {
+    @ExceptionHandler(UserDisabledException.class)
+    public ResponseEntity<Map<String, Object>> handleUserDisabled(UserDisabledException ex) {
+        log.warn("Accès refusé (utilisateur désactivé) : {}", ex.getMessage());
+        return build(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    // -------------------------------------------------------------------------
+    // 402 — Paiement refusé
+    // -------------------------------------------------------------------------
+    @ExceptionHandler(PaymentDeclinedException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentDeclined(PaymentDeclinedException ex) {
+        log.warn("Paiement refusé : {}", ex.getMessage());
+        return build(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
+    }
+
+    // -------------------------------------------------------------------------
+    // 400 — Validation, contraintes métier booking
+    // -------------------------------------------------------------------------
+    @ExceptionHandler({
+            BookingNotConfirmedException.class,
+            BookingCancelledException.class,
+            BookingAlreadyPaidException.class,
+            BookingAmountMismatchException.class,
+            BookingNotRefundableException.class
+    })
+    public ResponseEntity<Map<String, Object>> handleBookingBusinessRules(RuntimeException ex) {
+        log.warn("Violation d'une règle métier booking : {}", ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    // -------------------------------------------------------------------------
+    // 409 — Doublon (Refund ou Payment)
+    // -------------------------------------------------------------------------
+    @ExceptionHandler({
+            DuplicateRefundException.class,
+            DuplicatePaymentException.class
+    })
+    public ResponseEntity<Map<String, Object>> handleDuplicate(RuntimeException ex) {
         log.warn("Tentative de doublon : {}", ex.getMessage());
         return build(HttpStatus.CONFLICT, ex.getMessage());
     }
@@ -105,12 +145,41 @@ public class GlobalExceptionHandler {
     }
 
     // -------------------------------------------------------------------------
+    // 400 — Paramètre de requête manquant (ex. ?userId=... absent)
+    // -------------------------------------------------------------------------
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Map<String, Object>> handleMissingParam(MissingServletRequestParameterException ex) {
+        log.warn("Paramètre requis manquant : {}", ex.getParameterName());
+        return build(HttpStatus.BAD_REQUEST,
+                "Le paramètre requis '" + ex.getParameterName() + "' est absent.");
+    }
+
+    // -------------------------------------------------------------------------
+    // 400 — Argument invalide
+    // -------------------------------------------------------------------------
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
+        log.warn("Argument invalide : {}", ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    // -------------------------------------------------------------------------
     // 400 — Violation de contrainte sur paramètre de chemin (@Validated au niveau classe)
     // -------------------------------------------------------------------------
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Map<String, Object>> handleConstraintViolation(ConstraintViolationException ex) {
         log.warn("Violation de contrainte : {}", ex.getMessage());
         return build(HttpStatus.BAD_REQUEST, "Paramètre invalide : " + ex.getMessage());
+    }
+
+    // -------------------------------------------------------------------------
+    // 404 — Ressource statique introuvable (ex. /payment-ui/inexistant.html)
+    // Spring 6.1+ : NoResourceFoundException remplace l'ancien comportement.
+    // -------------------------------------------------------------------------
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNoResourceFound(NoResourceFoundException ex) {
+        log.warn("Ressource statique introuvable : {}", ex.getResourcePath());
+        return build(HttpStatus.NOT_FOUND, "Ressource introuvable : " + ex.getResourcePath());
     }
 
     // -------------------------------------------------------------------------

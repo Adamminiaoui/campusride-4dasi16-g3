@@ -125,12 +125,13 @@ class PaymentControllerTest {
     @DisplayName("GET /api/payments/summary?userId=20 -> 200 OK")
     void summary_returns200() throws Exception {
         when(paymentService.summary(20L)).thenReturn(
-                new PaymentSummaryResponse(new BigDecimal("45.00"), BigDecimal.ZERO, 1L, 0L)
+                new PaymentSummaryResponse(20L, new BigDecimal("45.00"), BigDecimal.ZERO, 1, 0)
         );
 
         mockMvc.perform(get("/api/payments/summary").param("userId", "20"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalPaid").value(45.00))
+                .andExpect(jsonPath("$.userId").value(20))
+                .andExpect(jsonPath("$.totalSpent").value(45.00))
                 .andExpect(jsonPath("$.paymentCount").value(1));
     }
 

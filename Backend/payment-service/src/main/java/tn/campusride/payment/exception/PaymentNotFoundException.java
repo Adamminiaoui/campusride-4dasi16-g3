@@ -9,4 +9,8 @@ public class PaymentNotFoundException extends RuntimeException {
     public PaymentNotFoundException(Long id) {
         super("Aucun paiement trouvé avec l'identifiant " + id);
     }
+
+    public PaymentNotFoundException(String message) {
+        super(message);
+    }
 }

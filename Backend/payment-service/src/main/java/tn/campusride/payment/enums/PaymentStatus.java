@@ -6,6 +6,7 @@ package tn.campusride.payment.enums;
 public enum PaymentStatus {
     PENDING,
     SUCCESS,
+    COMPLETED,
     FAILED,
     REFUNDED
 }

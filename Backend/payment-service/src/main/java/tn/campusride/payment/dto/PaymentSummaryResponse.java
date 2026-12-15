@@ -3,12 +3,13 @@ package tn.campusride.payment.dto;
 import java.math.BigDecimal;
 
 /**
- * DTO de synthèse des paiements et remboursements pour un utilisateur.
+ * DTO de synthèse financière des paiements et remboursements d'un utilisateur.
  */
 public record PaymentSummaryResponse(
-        BigDecimal totalPaid,
+        Long userId,
+        BigDecimal totalSpent,
         BigDecimal totalRefunded,
-        long paymentCount,
-        long refundCount
+        Integer paymentCount,
+        Integer refundCount
 ) {
 }
