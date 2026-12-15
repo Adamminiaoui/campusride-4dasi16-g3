@@ -7,6 +7,7 @@ import tn.campusride.vehicle.entity.Vehicle;
 import tn.campusride.vehicle.exception.DuplicatePlateException;
 import tn.campusride.vehicle.exception.ResourceNotFoundException;
 import tn.campusride.vehicle.repository.VehicleRepository;
+import tn.campusride.vehicle.service.VehicleRegistrationService;
 
 import java.util.List;
 
@@ -14,11 +15,13 @@ import java.util.List;
 @RequestMapping("/api/vehicles")
 public class VehicleController {
     private final VehicleRepository vehicles;
+    private final VehicleRegistrationService registrationService;
     @Value("${server.port}")
     private String port;
 
-    public VehicleController(VehicleRepository vehicles) {
+    public VehicleController(VehicleRepository vehicles, VehicleRegistrationService registrationService) {
         this.vehicles = vehicles;
+        this.registrationService = registrationService;
     }
     @GetMapping("/hello")
     public String hello() {
@@ -28,8 +31,7 @@ public class VehicleController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Vehicle create(@Valid @RequestBody Vehicle vehicle) {
-        ensurePlateAvailable(vehicle.getPlate(), null);
-        return vehicles.save(vehicle);
+        return registrationService.register(vehicle);
     }
 
     @GetMapping

@@ -25,6 +25,26 @@ public class ApiExceptionHandler {
         return response(HttpStatus.CONFLICT, message);
     }
 
+    @ExceptionHandler(UserAccountRejectedException.class)
+    ResponseEntity<Map<String, Object>> userRejected(UserAccountRejectedException ex) {
+        return response(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(VehicleLimitExceededException.class)
+    ResponseEntity<Map<String, Object>> vehicleLimit(VehicleLimitExceededException ex) {
+        return response(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(UniversityRequiredException.class)
+    ResponseEntity<Map<String, Object>> universityRequired(UniversityRequiredException ex) {
+        return response(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(UserServiceUnavailableException.class)
+    ResponseEntity<Map<String, Object>> userUnavailable(UserServiceUnavailableException ex) {
+        return response(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<Map<String, Object>> invalid(MethodArgumentNotValidException ex) {
         String message = ex.getBindingResult().getFieldErrors().stream()

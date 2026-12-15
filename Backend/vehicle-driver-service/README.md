@@ -1,6 +1,12 @@
 # Vehicle & Driver Service
 
-Le service implémente le CRUD de l'entité `Vehicle` (table `vehicles`) : `driverId`, `brand`, `model`, `plate`, `seats`, `color` et `status` (`PENDING`, `VERIFIED`, `REJECTED`). La plaque est unique. Les autres tables prévues pour ce microservice ne sont pas encore implémentées.
+Le service persiste trois tables relationnelles, décrites par les entités JPA et générées/mises à jour par Hibernate (`spring.jpa.hibernate.ddl-auto=update`) :
+
+- `vehicles` : véhicule et conducteur propriétaire ; la plaque est unique.
+- `driver_documents` : type de document, nom du fichier et date de dépôt, avec une clé étrangère vers `vehicles`. Le fichier lui-même reste dans le stockage du service ; seule son information de référence est persistée.
+- `verification_requests` : demande liée au véhicule, statut (`PENDING`, `VERIFIED`, `REJECTED`), commentaire administrateur, décideur et dates de demande/décision.
+
+Les repositories JPA permettent de lister les documents et les demandes par véhicule ainsi que les demandes par statut. Les routes métier d'upload, de décision administrative et les contrôles d'autorisation ne sont pas encore implémentés.
 
 ## Démarrer en local
 
@@ -10,7 +16,7 @@ Depuis ce dossier, avec Java 17 et Maven :
 mvn org.springframework.boot:spring-boot-maven-plugin:4.0.10:run
 ```
 
-Le profil par défaut utilise une base H2 en mémoire sur le port `8082`. Pour démarrer avec la configuration MySQL déjà fournie dans `application-local.properties`, démarrez avec `--spring.profiles.active=mysql` et définissez `VEHICLE_DB_URL`, `VEHICLE_DB_USERNAME` et `VEHICLE_DB_PASSWORD` selon votre installation.
+La configuration principale utilise MySQL (`vehicle_db`, port `3306`). Hibernate crée ou complète les trois tables au démarrage. Configurez `spring.datasource.url`, `spring.datasource.username` et `spring.datasource.password` dans `application.properties` selon votre installation.
 
 ## Endpoints
 
