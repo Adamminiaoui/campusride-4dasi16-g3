@@ -34,15 +34,15 @@ Le contrat public `GET /api/cities` (via la Gateway) reste a implementer separem
 ## Endpoints internes (profil crud, appels entre services)
 
 Proteges par l'en-tete `X-Internal-Key` : sans cle ou avec une mauvaise cle, reponse 401. Jamais routes par la Gateway.
-La cle se donne par la variable d'environnement `INTERNAL_KEY` (ou `campusride.internal-key=` dans
-`application-local.properties`). Elle n'est jamais commitee. Sans cle configuree, tout `/internal/**` repond 401.
+La cle se donne par la variable d'environnement `INTERNAL_API_KEY`, la meme que Booking et Review (`INTERNAL_KEY` est
+accepte en secours), ou par `campusride.internal-key=` dans `application-local.properties`. Elle n'est jamais commitee.
+Sans cle configuree, tout `/internal/**` repond 401.
 
 | Methode | Endpoint | Resultat | Consommateurs |
 | --- | --- | --- | --- |
 | GET | `/internal/rides/{id}` | Trajet (200), cle absente (401), introuvable (404), id non numerique (400) | Booking, Review |
 | GET | `/internal/rides?ids=1,2,3` | Liste triee par id (200). Doublons ignores, ids inconnus absents de la liste. 400 si ids absent, vide, non numerique, negatif ou plus de 100 | Payment, Review |
 | GET | `/internal/rides/active?driverId=` ou `?vehicleId=` | Trajets non clotures (PUBLISHED ou FULL), tries par depart ; liste vide si aucun (200). 400 si aucun critere ou les deux | User (U-B1), Vehicle & Driver (V-S2) |
-
 | PUT | `/internal/rides/{id}/seats` | Corps `{"delta":-2}` = reserver 2 places, `{"delta":2}` = les liberer. 200 + trajet a jour (FULL a 0 place, PUBLISHED sinon). 400 delta absent ou 0 ; 404 ; 409 `RIDE_FULL`, `RIDE_CLOSED`, `RIDE_DEPARTED`, `SEATS_OVERFLOW` | Booking |
 | PUT | `/internal/rides/{id}/status` | Corps `{"status":"CANCELLED","driverId":11}` ou `COMPLETED`. 200 (rejouable : meme demande = 200 sans effet). 400 autre statut ; 403 pas le conducteur ; 404 ; 409 `RIDE_CLOSED` (definitif), `RIDE_NOT_DEPARTED` (cloture avant le depart) | Booking |
 
@@ -59,6 +59,41 @@ Reponse : `{"id":1,"driverId":11,"vehicleId":4,"departureCityId":1,"departureCit
 "destinationCity":"Sousse","meetingPoint":"...","departureTime":"2026-12-20T08:00:00","pricePerSeat":12.500,
 "totalSeats":4,"availableSeats":3,"status":"PUBLISHED"}`. Noms des champs A CONFIRMER AVEC L'EQUIPE
 (recommendation-service attend `fromCityId` / `toCityId` / `price`) : ils sont definis uniquement dans `RideResponse`.
+
+## R-S1 : publier un trajet (POST /api/rides, appelle Vehicle & Driver)
+
+Endpoint public, via la Gateway. Il exige un JWT (`Authorization: Bearer <jeton>`) verifie localement avec `JWT_SECRET`,
+comme Booking (claims `userId` ou `sub`, et `roles`). Le conducteur vient du jeton, jamais du corps.
+
+```json
+{"vehicleId":4,"departureCityId":1,"destinationCityId":12,"meetingPoint":"Entree ESPRIT",
+ "departureTime":"2027-01-20T08:00:00","pricePerSeat":12.5,"totalSeats":3,
+ "preferences":{"luggageAllowed":true,"smokingAllowed":false,"petsAllowed":false,"musicAllowed":true,"comment":"..."}}
+```
+
+| Controle (dans cet ordre) | Refus |
+| --- | --- |
+| Jeton present, signe, non expire | 401 |
+| Role DRIVER dans le jeton | 403 |
+| Champs valides, depart dans le futur, prix >= 0, au moins 1 place | 400 |
+| Villes connues et differentes | 400 |
+| Pas d'autre trajet actif du conducteur a moins de 3 h (`campusride.ride.min-gap-between-rides`, A CONFIRMER) | 409 `RIDE_OVERLAP` |
+| Appel a Vehicle & Driver `GET /internal/vehicles/{id}/validity?driverId=` : vehicule existe, VERIFIED, au conducteur | 403 |
+| Places proposees <= places du vehicule | 400 |
+| Vehicle & Driver arrete, trop lent (> 3 s) ou cle refusee | 503, rien n'est cree |
+
+Succes : 201, en-tete `Location: /api/rides/{id}`, trajet `PUBLISHED` avec toutes ses places libres. Le trajet et ses
+preferences sont enregistres dans la meme transaction.
+
+### Tester sans Vehicle & Driver : profil `stub-vehicle`
+
+Tant que le Membre 2 n'a pas pousse `/internal/vehicles/{id}/validity`, lancer avec **Active profiles : `crud,stub-vehicle`**.
+Ride repond alors lui-meme a la place de Vehicle (`StubVehicleController`) : vehicule 4 = conducteur 11, VERIFIED,
+4 places ; 5 = conducteur 11, non verifie ; 6 = conducteur 12, VERIFIED, 3 places ; 99 = repond en 5 s (test du 503) ;
+autre = 404. **Ne jamais activer ce profil pendant l'integration d'equipe.**
+
+Variables a definir (Run > Edit Configurations > Environment variables) : `JWT_SECRET` (au moins 32 caracteres, le
+meme que User et Booking), `INTERNAL_API_KEY`.
 
 ## Eureka
 

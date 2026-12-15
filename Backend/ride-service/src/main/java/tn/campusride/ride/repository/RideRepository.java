@@ -35,6 +35,10 @@ public interface RideRepository extends JpaRepository<Ride, Long>, JpaSpecificat
     @EntityGraph(attributePaths = {"departureCity", "destinationCity"})
     List<Ride> findByVehicleIdAndStatusInOrderByDepartureTimeAsc(Long vehicleId, Collection<RideStatus> statuses);
 
+    /** R-S1 : premier trajet non cloture du conducteur qui part dans l'intervalle [from, to] (chevauchement). */
+    Optional<Ride> findFirstByDriverIdAndStatusInAndDepartureTimeBetweenOrderByDepartureTimeAsc(
+            Long driverId, Collection<RideStatus> statuses, LocalDateTime from, LocalDateTime to);
+
     /**
      * Reservation atomique (regle de gestion) : ne decremente que s'il reste assez de places.
      * Retourne 0 si le trajet est complet, non PUBLISHED ou deja parti -> le service repond 409.
