@@ -22,6 +22,8 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             ReviewStatus status
     );
 
+    List<Review> findByRideId(Long rideId);
+
     boolean existsByRideIdAndAuthorIdAndTargetUserId(
             Long rideId,
             Long authorId,

@@ -11,6 +11,7 @@ public interface ReviewService {
     Review getReview(Long id, Long requesterId);
     Review updateReview(Long id, Long authorId, UpdateReviewRequest request);
     void deleteReview(Long id, Long authorId);
+    void restoreReview(Long id);
 
     List<Review> getVisibleReviewsForUser(Long userId);
 

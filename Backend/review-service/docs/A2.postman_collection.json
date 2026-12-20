@@ -1,0 +1,405 @@
+{
+  "info": {
+    "name": "CampusRide A2 — Détail administratif des signalements",
+    "description": "Lectures seules. Voir A2.md pour les prérequis. Fournir adminJwt et userJwt dans un environnement local privé.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "reviewUrl",
+      "value": "http://localhost:8086"
+    },
+    {
+      "key": "isolatedReviewUrl",
+      "value": ""
+    },
+    {
+      "key": "reportId",
+      "value": ""
+    },
+    {
+      "key": "absentId",
+      "value": ""
+    },
+    {
+      "key": "lowId",
+      "value": ""
+    },
+    {
+      "key": "mediumId",
+      "value": ""
+    },
+    {
+      "key": "highId",
+      "value": ""
+    },
+    {
+      "key": "missingAccountId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sans JWT",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reports/{{reportId}}",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !/^[1-9][0-9]*$/.test(pm.variables.get('reportId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Accès non administrateur",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reports/{{reportId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('userJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('reportId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Identifiant invalide",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reports/0",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Signalement absent",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reports/{{absentId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('absentId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Priorité faible",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reports/{{lowId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('lowId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Dossier A2', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.id)).to.eql(String(pm.variables.get('lowId')));",
+              "  pm.expect(d.author.id).to.eql(d.review.authorId);",
+              "  pm.expect(d.confirmedCount).to.eql(d.history.filter(h => h.status === 'ACCEPTED').length);",
+              "  pm.expect(d.history.some(h => h.id === d.id)).to.eql(false);",
+              "  for (const account of [d.author,d.reporter]) if (account.found) pm.expect(account.status).to.be.oneOf(['ACTIVE','DISABLED']);",
+              "  pm.expect(d.priority).to.eql('LOW');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Priorité moyenne",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reports/{{mediumId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('mediumId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Dossier A2', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.id)).to.eql(String(pm.variables.get('mediumId')));",
+              "  pm.expect(d.author.id).to.eql(d.review.authorId);",
+              "  pm.expect(d.confirmedCount).to.eql(d.history.filter(h => h.status === 'ACCEPTED').length);",
+              "  pm.expect(d.history.some(h => h.id === d.id)).to.eql(false);",
+              "  for (const account of [d.author,d.reporter]) if (account.found) pm.expect(account.status).to.be.oneOf(['ACTIVE','DISABLED']);",
+              "  pm.expect(d.priority).to.eql('MEDIUM');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Priorité haute",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reports/{{highId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('highId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Dossier A2', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.id)).to.eql(String(pm.variables.get('highId')));",
+              "  pm.expect(d.author.id).to.eql(d.review.authorId);",
+              "  pm.expect(d.confirmedCount).to.eql(d.history.filter(h => h.status === 'ACCEPTED').length);",
+              "  pm.expect(d.history.some(h => h.id === d.id)).to.eql(false);",
+              "  for (const account of [d.author,d.reporter]) if (account.found) pm.expect(account.status).to.be.oneOf(['ACTIVE','DISABLED']);",
+              "  pm.expect(d.priority).to.eql('HIGH');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Compte introuvable",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reports/{{missingAccountId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('missingAccountId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Dossier A2', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.id)).to.eql(String(pm.variables.get('missingAccountId')));",
+              "  pm.expect(d.author.id).to.eql(d.review.authorId);",
+              "  pm.expect(d.confirmedCount).to.eql(d.history.filter(h => h.status === 'ACCEPTED').length);",
+              "  pm.expect(d.history.some(h => h.id === d.id)).to.eql(false);",
+              "  for (const account of [d.author,d.reporter]) if (account.found) pm.expect(account.status).to.be.oneOf(['ACTIVE','DISABLED']);",
+              "  pm.expect(d.author.found && d.reporter.found).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "User indisponible en environnement isolé",
+      "request": {
+        "method": "GET",
+        "url": "{{isolatedReviewUrl}}/api/admin/reports/{{reportId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('isolatedReviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('reportId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 503', () => pm.response.to.have.status(503));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

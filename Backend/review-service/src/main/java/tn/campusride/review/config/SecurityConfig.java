@@ -186,13 +186,14 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${review.frontend-origin:http://localhost:5500}")
-            String origin) {
+            String origin,
+            @Value("${review.gateway-origin}") String gatewayOrigin) {
 
         CorsConfiguration config =
                 new CorsConfiguration();
 
         config.setAllowedOrigins(
-                java.util.List.of(origin)
+                java.util.List.of(origin, gatewayOrigin)
         );
 
         config.setAllowedMethods(

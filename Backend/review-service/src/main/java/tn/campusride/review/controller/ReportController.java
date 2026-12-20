@@ -10,15 +10,18 @@ import tn.campusride.review.config.CurrentUser;
 import tn.campusride.review.dto.*;
 import tn.campusride.review.entity.*;
 import tn.campusride.review.service.ReportService;
+import tn.campusride.review.service.ReportDetailService;
 
 @RestController
 public class ReportController {
     private final ReportService reports;
     private final CurrentUser currentUser;
+    private final ReportDetailService details;
 
-    public ReportController(ReportService reports, CurrentUser currentUser) {
+    public ReportController(ReportService reports, CurrentUser currentUser, ReportDetailService details) {
         this.reports = reports;
         this.currentUser = currentUser;
+        this.details = details;
     }
 
     @PostMapping("/api/reviews/{id}/report")
@@ -30,6 +33,11 @@ public class ReportController {
     @GetMapping("/api/admin/reports")
     List<Report> list(@RequestParam(name = "status", defaultValue = "OPEN") ReportStatus status) {
         return reports.getReportsByStatus(status);
+    }
+
+    @GetMapping("/api/admin/reports/{id}")
+    ResponseEntity<ReportDetail> detail(@PathVariable("id") Long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(details.get(id));
     }
 
     @PutMapping("/api/admin/reports/{id}")

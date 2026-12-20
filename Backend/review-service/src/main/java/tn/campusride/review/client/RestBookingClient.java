@@ -27,10 +27,10 @@ public class RestBookingClient implements BookingClient {
             RestClient.Builder builder,
             @Value("${review.booking.base-url:}") String baseUrl,
             @Value("${review.booking.internal-key:}") String internalKey,
-            @Value("${review.booking.eligibility-pointer:UNCONFIGURED}")
+            @Value("${review.booking.eligibility-pointer:/eligible}")
             String eligibilityPointer) {
 
-        this.baseUrl = baseUrl;
+        this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.internalKey = internalKey;
         this.eligibilityPointer = eligibilityPointer;
 
@@ -53,6 +53,7 @@ public class RestBookingClient implements BookingClient {
 
         if (baseUrl.isBlank()
                 || internalKey.isBlank()
+                || eligibilityPointer.isBlank()
                 || eligibilityPointer.equals("UNCONFIGURED")) {
             throw unavailable();
         }
@@ -69,6 +70,7 @@ public class RestBookingClient implements BookingClient {
                     )
                     .header("X-Internal-Key", internalKey)
                     .retrieve()
+                    .onStatus(status -> status.value() != 200, (request, response) -> { throw unavailable(); })
                     .body(JsonNode.class);
 
             JsonNode eligible =
@@ -81,9 +83,25 @@ public class RestBookingClient implements BookingClient {
                 throw unavailable();
             }
 
+            // Le contrat Booking lie toute autorisation au trajet et aux rôles demandés.
+            if (eligible.booleanValue() && "/eligible".equals(eligibilityPointer)) {
+                validateApproval(body, rideId);
+            }
             return eligible.booleanValue();
 
         } catch (RestClientException | IllegalArgumentException ex) {
+            throw unavailable();
+        }
+    }
+
+    private static void validateApproval(JsonNode body, Long rideId) {
+        JsonNode ride = body.path("rideId");
+        String author = body.path("authorRole").asText();
+        String target = body.path("targetRole").asText();
+        boolean validPair = ("DRIVER".equals(author) && "PASSENGER".equals(target))
+                || ("PASSENGER".equals(author) && "DRIVER".equals(target));
+        if (!ride.isIntegralNumber() || !ride.canConvertToLong() || ride.longValue() != rideId
+                || !validPair || body.hasNonNull("reason")) {
             throw unavailable();
         }
     }

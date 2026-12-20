@@ -1,0 +1,444 @@
+{
+  "info": {
+    "name": "CampusRide B1 — Bilan des évaluations",
+    "description": "GET uniquement. Voir B1.md pour les jeux de données et les variables locales.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "reviewUrl",
+      "value": "http://localhost:8086"
+    },
+    {
+      "key": "rideId",
+      "value": ""
+    },
+    {
+      "key": "absentId",
+      "value": ""
+    },
+    {
+      "key": "emptyId",
+      "value": ""
+    },
+    {
+      "key": "openId",
+      "value": ""
+    },
+    {
+      "key": "pendingId",
+      "value": ""
+    },
+    {
+      "key": "noListUrl",
+      "value": ""
+    },
+    {
+      "key": "isolatedUrl",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sans JWT",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reviews/rides/{{rideId}}/summary",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !/^[1-9][0-9]*$/.test(pm.variables.get('rideId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rôle non ADMIN",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reviews/rides/{{rideId}}/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{userJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('userJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('rideId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Identifiant invalide",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reviews/rides/0/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{adminJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trajet introuvable",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reviews/rides/{{absentId}}/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{adminJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('absentId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bilan calculable",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reviews/rides/{{rideId}}/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{adminJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('rideId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('État et statistiques', () => {",
+              "  const d = pm.response.json(), s = d.statistics;",
+              "  pm.expect(d.state).to.eql('COMPLETE');",
+              "  pm.expect(String(d.ride.id)).to.eql(String(pm.variables.get('rideId')));",
+              "  pm.expect(s.possible).to.eql(new Set(s.passengerIds).size * 2);",
+              "  pm.expect(s.received + s.missing).to.eql(s.possible);",
+              "  pm.expect(s.missingEvaluations.length).to.eql(s.missing);",
+              "  if (s.visible) pm.expect(s.averageRating).to.be.within(1, 5); else pm.expect(s.averageRating).to.eql(null);",
+              "  pm.expect(s.completionRate).to.be.closeTo(100 * s.received / s.possible, 0.00501);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aucun passager éligible",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reviews/rides/{{emptyId}}/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{adminJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('emptyId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('État et statistiques', () => {",
+              "  const d = pm.response.json(), s = d.statistics;",
+              "  pm.expect(d.state).to.eql('NO_PARTICIPANTS');",
+              "  pm.expect(String(d.ride.id)).to.eql(String(pm.variables.get('emptyId')));",
+              "  pm.expect(s.possible).to.eql(new Set(s.passengerIds).size * 2);",
+              "  pm.expect(s.received + s.missing).to.eql(s.possible);",
+              "  pm.expect(s.missingEvaluations.length).to.eql(s.missing);",
+              "  if (s.visible) pm.expect(s.averageRating).to.be.within(1, 5); else pm.expect(s.averageRating).to.eql(null);",
+              "  pm.expect(s.possible).to.eql(0); pm.expect(s.completionRate).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trajet non terminé",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reviews/rides/{{openId}}/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{adminJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('openId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('État et statistiques', () => {",
+              "  const d = pm.response.json(), s = d.statistics;",
+              "  pm.expect(d.state).to.eql('NOT_COMPLETED');",
+              "  pm.expect(String(d.ride.id)).to.eql(String(pm.variables.get('openId')));",
+              "  pm.expect(s).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Réservations non clôturées",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/reviews/rides/{{pendingId}}/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{adminJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('pendingId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('État et statistiques', () => {",
+              "  const d = pm.response.json(), s = d.statistics;",
+              "  pm.expect(d.state).to.eql('INCOMPLETE_BOOKINGS');",
+              "  pm.expect(String(d.ride.id)).to.eql(String(pm.variables.get('pendingId')));",
+              "  pm.expect(s).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Liste désactivée ou absente",
+      "request": {
+        "method": "GET",
+        "url": "{{noListUrl}}/api/admin/reviews/rides/{{rideId}}/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{adminJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('noListUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('rideId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('État et statistiques', () => {",
+              "  const d = pm.response.json(), s = d.statistics;",
+              "  pm.expect(d.state).to.eql('PARTICIPANT_LIST_UNAVAILABLE');",
+              "  pm.expect(String(d.ride.id)).to.eql(String(pm.variables.get('rideId')));",
+              "  pm.expect(s).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Partenaire indisponible",
+      "request": {
+        "method": "GET",
+        "url": "{{isolatedUrl}}/api/admin/reviews/rides/{{rideId}}/summary",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{adminJwt}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('isolatedUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('rideId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 503', () => pm.response.to.have.status(503));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

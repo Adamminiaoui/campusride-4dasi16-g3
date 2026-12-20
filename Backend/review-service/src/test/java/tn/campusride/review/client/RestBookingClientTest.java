@@ -15,7 +15,9 @@ class RestBookingClientTest {
     String url;
     AtomicReference<String> query = new AtomicReference<>();
     AtomicReference<String> key = new AtomicReference<>();
-    String body = "{\"eligible\":true}";
+    volatile String body = """
+            {"eligible":true,"rideId":10,"authorRole":"PASSENGER","targetRole":"DRIVER","reason":null}
+            """;
     int status = 200;
 
     @BeforeEach void startStub() throws Exception {
@@ -43,8 +45,29 @@ class RestBookingClientTest {
         assertThat(client("/eligible").isEligible(10L, 2L, 5L)).isTrue();
         assertThat(query.get()).isEqualTo("rideId=10&authorId=2&targetId=5");
         assertThat(key.get()).isEqualTo("test-internal-key");
-        body = "{\"eligible\":false}";
+        body = """
+                {"eligible":false,"rideId":10,"authorRole":"PASSENGER","targetRole":"DRIVER","reason":"BOOKING_NOT_COMPLETED"}
+                """;
         assertThat(client("/eligible").isEligible(10L, 2L, 5L)).isFalse();
+    }
+
+    @Test void acceptsDriverReviewWithTrailingSlashInBookingUrl() {
+        body = """
+                {"eligible":true,"rideId":10,"authorRole":"DRIVER","targetRole":"PASSENGER","reason":null}
+                """;
+        assertThat(new RestBookingClient(RestClient.builder(), url + "/", "test-internal-key", "/eligible")
+                .isEligible(10L, 5L, 2L)).isTrue();
+    }
+
+    @Test void rejectsIncompleteOrContradictoryApproval() {
+        String approval = body;
+        for (String invalid : new String[]{
+                "{\"eligible\":true}", approval.replace("10", "11"),
+                approval.replace("DRIVER", "PASSENGER"), approval.replace("PASSENGER", "DRIVER"),
+                approval.replace("null", "\"BOOKING_CANCELLED\"")}) {
+            body = invalid;
+            unavailable(client("/eligible"));
+        }
     }
 
     @Test void supportsExplicitBooleanRootWithoutAssumingTeamContract() {
@@ -67,7 +90,7 @@ class RestBookingClientTest {
     }
 
     @Test void upstreamHttpErrorsBecome503() {
-        for (int code : new int[]{401, 403, 404, 500, 503}) {
+        for (int code : new int[]{202, 302, 401, 403, 404, 500, 503}) {
             status = code;
             unavailable(client("/eligible"));
         }

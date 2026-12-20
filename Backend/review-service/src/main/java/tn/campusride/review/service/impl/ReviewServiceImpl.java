@@ -2,6 +2,10 @@
 package tn.campusride.review.service.impl;
 
 import org.springframework.stereotype.Service;
+import org.springframework.lang.Nullable;
+import tn.campusride.review.account.AccountRegistry;
+import tn.campusride.review.reputation.ReputationChange.Reason;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 import tn.campusride.review.entity.Review;
 import tn.campusride.review.entity.ReviewStatus;
@@ -24,9 +28,16 @@ public class ReviewServiceImpl implements ReviewService {
     private final BookingClient bookingClient;
     private final ReputationStore reputationStore;
     private final ReportRepository reportRepository;
+    private final ApplicationEventPublisher events;
+    private final AccountRegistry accounts;
+
+    public record ReviewCreated(long rideId, long authorId, long targetId) {}
 
     public ReviewServiceImpl(ReviewRepository reviewRepository, BookingClient bookingClient,
-                             ReputationStore reputationStore, ReportRepository reportRepository) {
+                             ReputationStore reputationStore, ReportRepository reportRepository,
+                             ApplicationEventPublisher events, @Nullable AccountRegistry accounts) {
+        this.accounts = accounts;
+        this.events = events;
         this.reviewRepository = reviewRepository;
         this.bookingClient = bookingClient;
         this.reputationStore = reputationStore;
@@ -37,6 +48,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Review createReview(Long authorId, CreateReviewRequest request) {
         validId(authorId);
+        if (accounts != null) accounts.checkAuthor(authorId, false);
         if (request == null) throw new IllegalArgumentException("Avis obligatoire");
         validId(request.rideId());
         validId(request.targetUserId());
@@ -50,6 +62,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (!bookingClient.isEligible(request.rideId(), authorId, request.targetUserId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Participants non eligibles");
         }
+        if (accounts != null) accounts.checkAuthor(authorId, true);
         reputationStore.lock(request.targetUserId());
         Review review = new Review();
         review.setRideId(request.rideId());
@@ -58,7 +71,8 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRating(request.rating());
         review.setComment(request.comment());
         Review saved = reviewRepository.saveAndFlush(review);
-        reputationStore.refresh(request.targetUserId());
+        reputationStore.refresh(request.targetUserId(), Reason.REVIEW_CREATED);
+        events.publishEvent(new ReviewCreated(request.rideId(), authorId, request.targetUserId()));
         return saved;
     }
 
@@ -81,7 +95,7 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRating(request.rating());
         review.setComment(request.comment());
         // Editing never reverses an administrator's moderation decision.
-        reputationStore.refresh(review.getTargetUserId());
+        reputationStore.refresh(review.getTargetUserId(), Reason.REVIEW_UPDATED);
         return review;
     }
 
@@ -92,7 +106,7 @@ public class ReviewServiceImpl implements ReviewService {
         reputationStore.lock(review.getTargetUserId());
         reportRepository.deleteByReviewId(id);
         reviewRepository.delete(review);
-        reputationStore.refresh(review.getTargetUserId());
+        reputationStore.refresh(review.getTargetUserId(), Reason.REVIEW_DELETED);
     }
 
     private Review ownedReview(Long id, Long authorId) {
@@ -103,6 +117,17 @@ public class ReviewServiceImpl implements ReviewService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seul l'auteur peut modifier cet avis");
         }
         return review;
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void restoreReview(Long id) {
+        validId(id);
+        var review = reviewRepository.findForUpdate(id).orElseThrow(ReviewServiceImpl::missing);
+        if (review.getStatus() != ReviewStatus.HIDDEN) return;
+        reputationStore.lock(review.getTargetUserId());
+        review.setStatus(ReviewStatus.VISIBLE);
+        reputationStore.refresh(review.getTargetUserId(), Reason.REVIEW_RESTORED);
     }
 
     private static void validId(Long id) {

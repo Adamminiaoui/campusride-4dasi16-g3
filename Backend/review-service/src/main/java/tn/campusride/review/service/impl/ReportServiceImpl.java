@@ -3,6 +3,7 @@ package tn.campusride.review.service.impl;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tn.campusride.review.reputation.ReputationChange.Reason;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -49,7 +50,7 @@ public class ReportServiceImpl implements ReportService {
         if (status == ReportStatus.ACCEPTED) {
             reputationStore.lock(review.getTargetUserId());
             review.setStatus(ReviewStatus.HIDDEN);
-            reputationStore.refresh(review.getTargetUserId());
+            reputationStore.refresh(review.getTargetUserId(), Reason.REVIEW_HIDDEN);
         }
         // Dismissal leaves the review unchanged, including an earlier hiding by another report.
         report.setStatus(status);

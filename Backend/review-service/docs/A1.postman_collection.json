@@ -1,0 +1,480 @@
+{
+  "info": {
+    "name": "CampusRide A1 — Review vers Booking",
+    "description": "Environnement de test isolé uniquement. Voir A1.md. Variables locales, aucun secret à exporter. Exécuter le dernier cas séparément.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "reviewUrl",
+      "value": "http://localhost:8086"
+    },
+    {
+      "key": "allowA1Writes",
+      "value": ""
+    },
+    {
+      "key": "rideId",
+      "value": ""
+    },
+    {
+      "key": "driverId",
+      "value": ""
+    },
+    {
+      "key": "authorId",
+      "value": ""
+    },
+    {
+      "key": "pendingRideId",
+      "value": ""
+    },
+    {
+      "key": "pendingDriverId",
+      "value": ""
+    },
+    {
+      "key": "cancelledRideId",
+      "value": ""
+    },
+    {
+      "key": "cancelledDriverId",
+      "value": ""
+    },
+    {
+      "key": "outsiderId",
+      "value": ""
+    },
+    {
+      "key": "otherPassengerId",
+      "value": ""
+    },
+    {
+      "key": "unavailableRideId",
+      "value": ""
+    },
+    {
+      "key": "unavailableDriverId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sans JWT",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"targetUserId\":{{driverId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['rideId', 'driverId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k)))) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Autoévaluation",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"targetUserId\":{{authorId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['rideId', 'authorId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k))) || !pm.variables.get('reviewJwt')) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Réservation non terminée",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{pendingRideId}},\"targetUserId\":{{pendingDriverId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['pendingRideId', 'pendingDriverId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k))) || !pm.variables.get('reviewJwt')) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Réservation annulée",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{cancelledRideId}},\"targetUserId\":{{cancelledDriverId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['cancelledRideId', 'cancelledDriverId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k))) || !pm.variables.get('reviewJwt')) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cible absente du trajet",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"targetUserId\":{{outsiderId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['rideId', 'outsiderId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k))) || !pm.variables.get('reviewJwt')) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deux passagers",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"targetUserId\":{{otherPassengerId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['rideId', 'otherPassengerId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k))) || !pm.variables.get('reviewJwt')) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Avis autorisé",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"targetUserId\":{{driverId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['rideId', 'driverId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k))) || !pm.variables.get('reviewJwt')) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('Trajet et identité', () => { const b = pm.response.json(); for (const [field,key] of [['authorId','authorId'],['targetUserId','driverId'],['rideId','rideId']]) pm.expect(String(b[field])).to.eql(String(pm.variables.get(key))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Doublon du précédent",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"targetUserId\":{{driverId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['rideId', 'driverId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k))) || !pm.variables.get('reviewJwt')) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking indisponible (test isolé)",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{unavailableRideId}},\"targetUserId\":{{unavailableDriverId}},\"rating\":4,\"comment\":\"Validation AWD A1\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('allowA1Writes') !== 'yes' || !['unavailableRideId', 'unavailableDriverId'].every(k => /^[1-9][0-9]*$/.test(pm.variables.get(k))) || !pm.variables.get('reviewJwt')) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 503', () => pm.response.to.have.status(503));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

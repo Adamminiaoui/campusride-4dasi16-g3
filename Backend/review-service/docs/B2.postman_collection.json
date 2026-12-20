@@ -1,0 +1,565 @@
+{
+  "info": {
+    "name": "CampusRide B2 — Fiabilité conducteur",
+    "description": "Consultations uniquement. Voir B2.md. Jetons privés adminJwt et userJwt dans l’environnement local.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "reviewUrl",
+      "value": "http://localhost:8086"
+    },
+    {
+      "key": "driverId",
+      "value": ""
+    },
+    {
+      "key": "watchId",
+      "value": ""
+    },
+    {
+      "key": "disabledId",
+      "value": ""
+    },
+    {
+      "key": "passengerId",
+      "value": ""
+    },
+    {
+      "key": "unverifiedId",
+      "value": ""
+    },
+    {
+      "key": "newId",
+      "value": ""
+    },
+    {
+      "key": "unratedId",
+      "value": ""
+    },
+    {
+      "key": "noCrudUrl",
+      "value": ""
+    },
+    {
+      "key": "isolatedUrl",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sans JWT",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{driverId}}/reliability",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !/^[1-9][0-9]*$/.test(pm.variables.get('driverId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rôle insuffisant",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{driverId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('userJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('driverId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Identifiant invalide",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/0/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Conducteur fiable",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{driverId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('driverId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('driverId')));",
+              "  pm.expect(d.status).to.eql('FIABLE');",
+              "  pm.expect(d.reason).to.eql('SCORED');",
+              "  pm.expect(d.accountStatus).to.eql('ACTIVE');",
+              "  pm.expect(d.driverRole).to.eql(true);",
+              "  pm.expect(d.verificationStatus).to.eql('VERIFIED');",
+              "  pm.expect(d.bookings.completed).to.be.above(0);",
+              "  pm.expect(d.feedback.reviewCount).to.be.above(0);",
+              "  const raw = 18*d.feedback.averageRating + 10*d.bookings.completed/(d.bookings.completed+d.bookings.cancelled) - 10*Math.min(3,d.feedback.distinctReportedReviews);",
+              "  pm.expect(d.score).to.eql(Math.max(0,Math.round(raw+1e-9)));",
+              "  pm.expect(d.score).to.be.within(70,100);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Conducteur à surveiller",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{watchId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('watchId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('watchId')));",
+              "  pm.expect(d.status).to.eql('A_SURVEILLER');",
+              "  pm.expect(d.reason).to.eql('SCORED');",
+              "  pm.expect(d.accountStatus).to.eql('ACTIVE');",
+              "  pm.expect(d.driverRole).to.eql(true);",
+              "  pm.expect(d.verificationStatus).to.eql('VERIFIED');",
+              "  pm.expect(d.bookings.completed).to.be.above(0);",
+              "  pm.expect(d.feedback.reviewCount).to.be.above(0);",
+              "  const raw = 18*d.feedback.averageRating + 10*d.bookings.completed/(d.bookings.completed+d.bookings.cancelled) - 10*Math.min(3,d.feedback.distinctReportedReviews);",
+              "  pm.expect(d.score).to.eql(Math.max(0,Math.round(raw+1e-9)));",
+              "  pm.expect(d.score).to.be.within(0,69);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Compte désactivé",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{disabledId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('disabledId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('disabledId')));",
+              "  pm.expect(d.status).to.eql('NON_ELIGIBLE');",
+              "  pm.expect(d.reason).to.eql('ACCOUNT_DISABLED');",
+              "  pm.expect(d.score).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rôle absent",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{passengerId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('passengerId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('passengerId')));",
+              "  pm.expect(d.status).to.eql('NON_ELIGIBLE');",
+              "  pm.expect(d.reason).to.eql('DRIVER_ROLE_REQUIRED');",
+              "  pm.expect(d.score).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dossier non validé",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{unverifiedId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('unverifiedId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('unverifiedId')));",
+              "  pm.expect(d.status).to.eql('NON_ELIGIBLE');",
+              "  pm.expect(d.reason).to.eql('DRIVER_NOT_VERIFIED');",
+              "  pm.expect(d.score).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aucune réservation terminée",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{newId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('newId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('newId')));",
+              "  pm.expect(d.status).to.eql('INCOMPLET');",
+              "  pm.expect(d.reason).to.eql('NO_COMPLETED_BOOKINGS');",
+              "  pm.expect(d.score).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aucun avis visible",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/admin/drivers/{{unratedId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('reviewUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('unratedId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('unratedId')));",
+              "  pm.expect(d.status).to.eql('INCOMPLET');",
+              "  pm.expect(d.reason).to.eql('NO_VISIBLE_REVIEWS');",
+              "  pm.expect(d.score).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Source globale désactivée",
+      "request": {
+        "method": "GET",
+        "url": "{{noCrudUrl}}/api/admin/drivers/{{driverId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('noCrudUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('driverId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('driverId')));",
+              "  pm.expect(d.status).to.eql('INCOMPLET');",
+              "  pm.expect(d.reason).to.eql('BOOKING_SOURCE_DISABLED');",
+              "  pm.expect(d.score).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking indisponible",
+      "request": {
+        "method": "GET",
+        "url": "{{isolatedUrl}}/api/admin/drivers/{{driverId}}/reliability",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminJwt}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('isolatedUrl') || !pm.variables.get('adminJwt') || !/^[1-9][0-9]*$/.test(pm.variables.get('driverId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Fiabilité', () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(String(d.driverId)).to.eql(String(pm.variables.get('driverId')));",
+              "  pm.expect(d.status).to.eql('INCOMPLET');",
+              "  pm.expect(d.reason).to.eql('BOOKING_UNAVAILABLE');",
+              "  pm.expect(d.score).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
