@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CampusRide</title>
+  <meta name="description" content="Covoiturage entre étudiants tunisiens">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="top">
+    <a class="brand" href="#/">CampusRide</a>
+    <button class="menu-button" id="menu-button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" aria-label="Menu principal"></nav>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <footer>
+    <details id="trace">
+      <summary>Derniers appels à la Gateway</summary>
+      <table><thead><tr><th>Appel</th><th>Réponse</th><th>Instance</th></tr></thead><tbody></tbody></table>
+    </details>
+    <a href="/swagger-ui.html" target="_blank" rel="noopener">Documentation des API</a>
+  </footer>
+</body>
+</html>

@@ -18,6 +18,7 @@ import tn.userservice.entity.University;
 import tn.userservice.entity.User;
 import tn.userservice.events.UserEvents;
 import tn.userservice.exception.ApiException;
+import tn.userservice.identity.IdentitySync;
 import tn.userservice.identity.KeycloakClient;
 import tn.userservice.repository.RoleRepository;
 import tn.userservice.repository.UniversityRepository;
@@ -34,9 +35,11 @@ public class AuthService {
     private final JwtDecoder decoder;
     private final UserEvents events;
     private final TransactionTemplate tx;
+    private final IdentitySync identities;
 
     public AuthService(UserRepository userRepository, RoleRepository roleRepository, UniversityRepository universityRepository,
-                       KeycloakClient keycloak, JwtDecoder decoder, UserEvents events, TransactionTemplate tx) {
+                       KeycloakClient keycloak, JwtDecoder decoder, UserEvents events, TransactionTemplate tx, IdentitySync identities) {
+        this.identities = identities;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.universityRepository = universityRepository;
@@ -67,7 +70,9 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
-        String token = keycloak.login(request.email().trim().toLowerCase(), request.password());
+        String email = request.email().trim().toLowerCase();
+        identities.syncBeforeLogin(email);
+        String token = keycloak.login(email, request.password());
         Jwt jwt = decoder.decode(token);
         Long id = Long.valueOf(String.valueOf(jwt.getClaims().get("uid")));
         // Desactive en base mais pas encore dans Keycloak : on refuse quand meme.

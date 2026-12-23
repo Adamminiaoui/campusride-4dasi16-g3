@@ -1,0 +1,11 @@
+.git
+.idea
+docs
+Documentation
+**/target
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.env
+**/application-local.properties
+**/node_modules

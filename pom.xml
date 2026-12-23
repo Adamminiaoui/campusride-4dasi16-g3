@@ -65,6 +65,16 @@
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <!-- Un test ne doit ni s'inscrire dans un Eureka lance sur la machine, ni appeler ses instances -->
+                        <systemPropertyVariables>
+                            <eureka.client.enabled>false</eureka.client.enabled>
+                        </systemPropertyVariables>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-jar-plugin</artifactId>
                     <version>3.4.1</version>
                 </plugin>

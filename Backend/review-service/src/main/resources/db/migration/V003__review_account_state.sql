@@ -1,6 +1,6 @@
--- MariaDB 11.4. Requires V001. Preserve existing invitations and their history.
+-- MySQL 8.4 or MariaDB. Requires V001. Preserve existing invitations and their history.
 ALTER TABLE review_invitations
-    DROP CONSTRAINT IF EXISTS ck_invitation_status,
+    DROP CONSTRAINT ck_invitation_status,
     ADD CONSTRAINT ck_invitation_status CHECK (status IN ('PENDING','COMPLETED','EXPIRED','CANCELLED'));
 
 CREATE TABLE IF NOT EXISTS review_account_state (

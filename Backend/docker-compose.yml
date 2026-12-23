@@ -1,0 +1,619 @@
+# CampusRide : toute la plateforme. Lancement : docker compose up -d --build
+# Ordre : bases, RabbitMQ, Eureka -> Keycloak -> services -> Gateway et site -> donnees de demonstration.
+# Seul le port 8089 (Gateway) sert l'application. Les services et les bases ne sont pas exposes sur la machine.
+name: campusride
+
+x-restart: &restart
+  restart: unless-stopped
+  networks: [campusride]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "2" } }
+
+x-java-env: &java-env
+  TZ: Africa/Tunis
+  JAVA_TOOL_OPTIONS: "-Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+  LOGGING_FILE_NAME: /logs/service.log
+  EUREKA_SERVER_URL: ${EUREKA_URLS:-http://eureka-1:8761/eureka/,http://eureka-2:8762/eureka/}
+  EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: 5
+  EUREKA_INSTANCE_LEASE_EXPIRATION_DURATION_IN_SECONDS: 15
+  EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS: 5
+  SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+  # Jetons : cles lues a l'adresse interne, claim iss compare a l'adresse publique de Keycloak
+  KEYCLOAK_ISSUER: http://localhost:8180/realms/campusride
+  KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/campusride/protocol/openid-connect/certs
+
+x-service-env: &service-env
+  <<: *java-env
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?lancer scripts/init-env}
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USERNAME: campusride
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?lancer scripts/init-env}
+  DB_USERNAME: campusride
+  DB_PASSWORD: ${DB_PASSWORD:?lancer scripts/init-env}
+
+x-mysql: &mysql
+  <<: *restart
+  image: mysql:8.4
+  command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb-buffer-pool-size=64M --performance-schema=OFF --disable-log-bin --max-connections=100
+  mem_limit: 640m
+  healthcheck:
+    # 127.0.0.1 : le serveur temporaire de la premiere initialisation n'ecoute pas en TCP, il n'est donc pas pris pour pret
+    test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+    interval: 5s
+    timeout: 5s
+    retries: 40
+    start_period: 120s
+
+services:
+
+  # ---------- Bases de donnees : une par service ----------
+
+  user-db:
+    <<: *mysql
+    environment:
+      TZ: Africa/Tunis
+      MYSQL_DATABASE: user_db
+      MYSQL_USER: campusride
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?lancer scripts/init-env}
+    volumes:
+      - user-db-data:/var/lib/mysql
+
+  vehicle-db:
+    <<: *mysql
+    environment:
+      TZ: Africa/Tunis
+      MYSQL_DATABASE: vehicle_db
+      MYSQL_USER: campusride
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?lancer scripts/init-env}
+    volumes:
+      - vehicle-db-data:/var/lib/mysql
+
+  ride-db:
+    <<: *mysql
+    environment:
+      TZ: Africa/Tunis
+      MYSQL_DATABASE: ride_db
+      MYSQL_USER: campusride
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?lancer scripts/init-env}
+    volumes:
+      - ride-db-data:/var/lib/mysql
+
+  booking-db:
+    <<: *mysql
+    environment:
+      TZ: Africa/Tunis
+      MYSQL_DATABASE: booking_db
+      MYSQL_USER: campusride
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?lancer scripts/init-env}
+    volumes:
+      - booking-db-data:/var/lib/mysql
+
+  payment-db:
+    <<: *mysql
+    environment:
+      TZ: Africa/Tunis
+      MYSQL_DATABASE: payment_db
+      MYSQL_USER: campusride
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?lancer scripts/init-env}
+    volumes:
+      - payment-db-data:/var/lib/mysql
+
+  review-db:
+    <<: *mysql
+    environment:
+      TZ: Africa/Tunis
+      MYSQL_DATABASE: review_db
+      MYSQL_USER: campusride
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?lancer scripts/init-env}
+    volumes:
+      - review-db-data:/var/lib/mysql
+      - ./review-service/src/main/resources/db/migration:/docker-entrypoint-initdb.d:ro
+
+  recommendation-db:
+    <<: *restart
+    image: mongo:7
+    command: --wiredTigerCacheSizeGB 0.25
+    mem_limit: 512m
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: campusride
+      MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - recommendation-db-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+
+  keycloak-db:
+    <<: *mysql
+    environment:
+      TZ: Africa/Tunis
+      MYSQL_DATABASE: keycloak
+      MYSQL_USER: campusride
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - keycloak-db-data:/var/lib/mysql
+
+  # ---------- Infrastructure ----------
+  rabbitmq:
+    <<: *restart
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    mem_limit: 512m
+    environment:
+      RABBITMQ_DEFAULT_USER: campusride
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+
+  keycloak:
+    <<: *restart
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --import-realm
+    mem_limit: 1g
+    environment:
+      KC_DB: mysql
+      KC_DB_URL: jdbc:mysql://keycloak-db:3306/keycloak
+      KC_DB_USERNAME: campusride
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?lancer scripts/init-env}
+      # Adresse publique fixe : le claim iss est le meme que le jeton soit demande par User ou par Postman
+      KC_HOSTNAME: http://localhost:8180
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KEYCLOAK_SERVICE_SECRET: ${KEYCLOAK_SERVICE_SECRET:?lancer scripts/init-env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?lancer scripts/init-env}
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./infra/keycloak/realm-campusride.json:/opt/keycloak/data/import/realm-campusride.json:ro
+      - keycloak-data:/opt/keycloak/data/tmp
+    depends_on:
+      keycloak-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  eureka-1:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-eureka-server:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/eureka-server/Dockerfile
+    mem_limit: 512m
+    environment:
+      <<: *java-env
+      PORT: 8761
+      EUREKA_HOSTNAME: eureka-1
+      EUREKA_PEERED: ${EUREKA_PEERED:-true}
+      EUREKA_PEER_URL: http://eureka-2:8762/eureka/
+    ports:
+      - "127.0.0.1:8761:8761"
+    volumes:
+      - eureka-1-logs:/logs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  eureka-2:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-eureka-server:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/eureka-server/Dockerfile
+    profiles: [full]
+    mem_limit: 512m
+    environment:
+      <<: *java-env
+      PORT: 8762
+      EUREKA_HOSTNAME: eureka-2
+      EUREKA_PEERED: ${EUREKA_PEERED:-true}
+      EUREKA_PEER_URL: http://eureka-1:8761/eureka/
+    ports:
+      - "127.0.0.1:8762:8762"
+    volumes:
+      - eureka-2-logs:/logs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8762/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  # ---------- Microservices ----------
+
+  user-service:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-user-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/user-service/Dockerfile
+    hostname: user-service
+    mem_limit: 640m
+    environment:
+      <<: *service-env
+      PORT: 8081
+      DB_URL: jdbc:mysql://user-db:3306/user_db
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_SERVICE_SECRET: ${KEYCLOAK_SERVICE_SECRET}
+    volumes:
+      - user-service-logs:/logs
+    depends_on:
+      user-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  vehicle-driver-service:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-vehicle-driver-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/vehicle-driver-service/Dockerfile
+    hostname: vehicle-driver-service
+    mem_limit: 640m
+    environment:
+      <<: *service-env
+      PORT: 8082
+      DB_URL: jdbc:mysql://vehicle-db:3306/vehicle_db
+      UPLOAD_DIR: /uploads
+    volumes:
+      - vehicle-driver-service-logs:/logs
+      - vehicle-uploads:/uploads
+    depends_on:
+      vehicle-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  ride-service:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-ride-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/ride-service/Dockerfile
+    hostname: ride-service
+    mem_limit: 640m
+    environment:
+      <<: *service-env
+      PORT: 8083
+      SPRING_PROFILES_ACTIVE: crud
+      RIDE_DB_URL: jdbc:mysql://ride-db:3306/ride_db
+      RIDE_DB_USERNAME: campusride
+      RIDE_DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ride-service-logs:/logs
+    depends_on:
+      ride-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  booking-service-1:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-booking-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/booking-service/Dockerfile
+    hostname: booking-service-1
+    mem_limit: 640m
+    environment:
+      <<: *service-env
+      PORT: 8094
+      SPRING_PROFILES_ACTIVE: crud
+      BOOKING_DB_URL: jdbc:mysql://booking-db:3306/booking_db
+      BOOKING_DB_USERNAME: campusride
+      BOOKING_DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - booking-service-1-logs:/logs
+    depends_on:
+      booking-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8094/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  booking-service-2:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-booking-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/booking-service/Dockerfile
+    profiles: [full]
+    hostname: booking-service-2
+    mem_limit: 640m
+    environment:
+      <<: *service-env
+      PORT: 8096
+      SPRING_PROFILES_ACTIVE: crud
+      BOOKING_DB_URL: jdbc:mysql://booking-db:3306/booking_db
+      BOOKING_DB_USERNAME: campusride
+      BOOKING_DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - booking-service-2-logs:/logs
+    depends_on:
+      booking-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      booking-service-1: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8096/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  payment-service:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-payment-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/payment-service/Dockerfile
+    hostname: payment-service
+    mem_limit: 640m
+    environment:
+      <<: *service-env
+      PORT: 8085
+      DB_URL: jdbc:mysql://payment-db:3306/payment_db
+    volumes:
+      - payment-service-logs:/logs
+    depends_on:
+      payment-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8085/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  review-service-1:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-review-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/review-service/Dockerfile
+    hostname: review-service-1
+    mem_limit: 640m
+    environment:
+      <<: *service-env
+      SERVER_PORT: 8086
+      SPRING_PROFILES_ACTIVE: "c1,c2,c3"
+      DB_URL: jdbc:mysql://review-db:3306/review_db
+      DB_USER: campusride
+      JWT_ISSUER_URI: http://localhost:8180/realms/campusride
+      JWT_AUDIENCE: campusride-api
+      WARNINGS_ENABLED: "true"
+    volumes:
+      - review-service-1-logs:/logs
+    depends_on:
+      review-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8086/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  review-service-2:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-review-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/review-service/Dockerfile
+    profiles: [full]
+    hostname: review-service-2
+    mem_limit: 640m
+    environment:
+      <<: *service-env
+      SERVER_PORT: 8087
+      SPRING_PROFILES_ACTIVE: "c1,c2,c3"
+      DB_URL: jdbc:mysql://review-db:3306/review_db
+      DB_USER: campusride
+      JWT_ISSUER_URI: http://localhost:8180/realms/campusride
+      JWT_AUDIENCE: campusride-api
+      WARNINGS_ENABLED: "true"
+    volumes:
+      - review-service-2-logs:/logs
+    depends_on:
+      review-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      review-service-1: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8087/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  recommendation-service:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-recommendation-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/recommendation-service/Dockerfile
+    hostname: recommendation-service
+    mem_limit: 256m
+    environment:
+      TZ: Africa/Tunis
+      PORT: 8088
+      EUREKA_SERVER_URL: ${EUREKA_URLS:-http://eureka-1:8761/eureka/,http://eureka-2:8762/eureka/}
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/campusride
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/campusride/protocol/openid-connect/certs
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      MONGO_URL: mongodb://campusride:${DB_PASSWORD}@recommendation-db:27017/?authSource=admin
+      RABBITMQ_URL: amqp://campusride:${RABBITMQ_PASSWORD}@rabbitmq/
+      LOG_FILE: /logs/service.log
+    volumes:
+      - recommendation-service-logs:/logs
+    depends_on:
+      recommendation-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8088/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  # ---------- Entree unique et site ----------
+  gateway-service:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-gateway-service:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Backend/gateway-service/Dockerfile
+    hostname: gateway-service
+    mem_limit: 640m
+    environment:
+      <<: *java-env
+      PORT: 8089
+      FRONTEND_URL: http://frontend:80
+    ports:
+      - "8089:8089"
+    volumes:
+      - gateway-logs:/logs
+    depends_on:
+      eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      frontend: { condition: service_healthy }
+      eureka-2: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8089/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  frontend:
+    <<: *restart
+    image: ${DOCKERHUB_USER:-local}/campusride-frontend:${TAG:-1.0.0}
+    build:
+      context: ..
+      dockerfile: Frontend/Dockerfile
+    mem_limit: 64m
+    volumes:
+      - frontend-logs:/var/log/nginx
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Cree vehicules, trajets, reservations et avis au premier lancement, puis s'arrete.
+  demo-data:
+    <<: *restart
+    image: python:3.12-slim
+    restart: "no"
+    command: python -u /demo/demo_data.py
+    environment:
+      TZ: Africa/Tunis
+      GATEWAY_URL: http://gateway-service:8089
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./infra/demo:/demo:ro
+    depends_on:
+      gateway-service: { condition: service_healthy }
+      user-service: { condition: service_healthy }
+      vehicle-driver-service: { condition: service_healthy }
+      ride-service: { condition: service_healthy }
+      booking-service-1: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      review-service-1: { condition: service_healthy }
+      recommendation-service: { condition: service_healthy }
+
+networks:
+  campusride:
+    driver: bridge
+
+volumes:
+  user-db-data:
+  vehicle-db-data:
+  ride-db-data:
+  booking-db-data:
+  payment-db-data:
+  review-db-data:
+  recommendation-db-data:
+  keycloak-db-data:
+  rabbitmq-data:
+  keycloak-data:
+  eureka-1-logs:
+  eureka-2-logs:
+  user-service-logs:
+  vehicle-uploads:
+  vehicle-driver-service-logs:
+  ride-service-logs:
+  booking-service-1-logs:
+  booking-service-2-logs:
+  payment-service-logs:
+  review-service-1-logs:
+  review-service-2-logs:
+  recommendation-service-logs:
+  gateway-logs:
+  frontend-logs:

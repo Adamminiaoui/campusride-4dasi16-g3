@@ -19,7 +19,9 @@ from py_eureka_client.eureka_client import EurekaClient
 import events
 from store import Store
 
-logging.basicConfig(level=logging.INFO)
+LOG_FILE = os.getenv("LOG_FILE")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s",
+                    handlers=[logging.StreamHandler()] + ([logging.FileHandler(LOG_FILE, encoding="utf-8")] if LOG_FILE else []))
 log = logging.getLogger("recommendation")
 
 DEMO = os.getenv("DEMO_MODE", "false").lower() == "true"

@@ -27,16 +27,24 @@ public class IdentitySync {
     @Scheduled(fixedDelayString = "${keycloak.sync-ms:2000}", initialDelayString = "${keycloak.sync-start-ms:5000}")
     public void run() {
         List<Pending> pending = tx.execute(s -> users.findByIdentityPendingTrue().stream().map(IdentitySync::snapshot).toList());
-        for (Pending user : pending) {
-            try {
-                keycloak.sync(user.email(), user.active(), user.roles());   // hors transaction
-                tx.executeWithoutResult(s -> users.findForUpdate(user.id()).ifPresent(current -> {
-                    // Change entre-temps : on garde le drapeau pour un nouveau passage.
-                    if (snapshot(current).equals(user)) current.setIdentityPending(false);
-                }));
-            } catch (RuntimeException ex) {
-                log.warn("Compte {} pas encore synchronise avec Keycloak : {}", user.id(), ex.getMessage());
-            }
+        pending.forEach(this::apply);
+    }
+
+    /** Avant une connexion : un role tout juste accorde doit deja etre dans le jeton, sans attendre le passage suivant. */
+    public void syncBeforeLogin(String email) {
+        List<Pending> pending = tx.execute(s -> users.findByEmailAndIdentityPendingTrue(email).stream().map(IdentitySync::snapshot).toList());
+        pending.forEach(this::apply);
+    }
+
+    private void apply(Pending user) {
+        try {
+            keycloak.sync(user.email(), user.active(), user.roles());   // hors transaction
+            tx.executeWithoutResult(s -> users.findForUpdate(user.id()).ifPresent(current -> {
+                // Change entre-temps : on garde le drapeau pour un nouveau passage.
+                if (snapshot(current).equals(user)) current.setIdentityPending(false);
+            }));
+        } catch (RuntimeException ex) {
+            log.warn("Compte {} pas encore synchronise avec Keycloak : {}", user.id(), ex.getMessage());
         }
     }
 
