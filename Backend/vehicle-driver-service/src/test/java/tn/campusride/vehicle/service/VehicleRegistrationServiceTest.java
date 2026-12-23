@@ -33,6 +33,10 @@ class VehicleRegistrationServiceTest {
 
     @Mock VehicleRepository vehicles;
     @Mock UserServiceClient userService;
+    @Mock tn.campusride.vehicle.repository.VerificationRequestRepository requests;
+    @org.mockito.Spy org.springframework.transaction.support.TransactionTemplate tx =
+            new org.springframework.transaction.support.TransactionTemplate(
+                    org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
     @InjectMocks VehicleRegistrationService service;
 
     // Vehicle a un constructeur protégé : on le crée par réflexion

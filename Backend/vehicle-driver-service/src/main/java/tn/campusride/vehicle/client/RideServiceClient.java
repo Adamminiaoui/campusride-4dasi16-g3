@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
@@ -23,7 +23,7 @@ public class RideServiceClient {
     private final String internalKey;
 
     public RideServiceClient(
-            @Qualifier("rideServiceRestClientBuilder") RestClient.Builder builder,
+            @LoadBalanced RestClient.Builder builder,
             @Value("${ride.service.name:RIDE-SERVICE}") String serviceName,
             @Value("${campusride.internal-key:}") String internalKey) {
         this.serviceName = serviceName;

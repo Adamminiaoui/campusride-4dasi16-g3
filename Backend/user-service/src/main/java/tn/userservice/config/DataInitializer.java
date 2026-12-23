@@ -1,7 +1,6 @@
 package tn.userservice.config;
 
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tn.userservice.entity.Role;
@@ -20,16 +19,13 @@ public class DataInitializer implements CommandLineRunner {
     private final RoleRepository roleRepository;
     private final UniversityRepository universityRepository;
     private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
 
     public DataInitializer(RoleRepository roleRepository,
                            UniversityRepository universityRepository,
-                           UserRepository userRepository,
-                           PasswordEncoder passwordEncoder) {
+                           UserRepository userRepository) {
         this.roleRepository = roleRepository;
         this.universityRepository = universityRepository;
         this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -51,7 +47,8 @@ public class DataInitializer implements CommandLineRunner {
             universityRepository.save(university("ENIT", "Tunis"));
         }
 
-        // 3) Trois utilisateurs de test (seulement si la table est vide)
+        // 3) Comptes de test. Leurs ids (1 a 5) sont aussi dans infra/keycloak/realm-campusride.json (attribut uid) ;
+        //    les mots de passe sont uniquement dans Keycloak.
         if (userRepository.count() == 0) {
             University univ = universityRepository.findAll().get(0);
             Role passenger = roleRepository.findByName(Role.Name.PASSENGER).orElseThrow();
@@ -61,6 +58,8 @@ public class DataInitializer implements CommandLineRunner {
             userRepository.save(user("Amine", "Ben Ali", "amine@test.tn", univ, passenger));
             userRepository.save(user("Sarra", "Trabelsi", "sarra@test.tn", univ, passenger, driver));
             userRepository.save(user("Admin", "CampusRide", "admin@campusride.tn", null, admin));
+            userRepository.save(user("Yassine", "Gharbi", "yassine@test.tn", univ, passenger, driver));
+            userRepository.save(user("Ines", "Mejri", "ines@test.tn", univ, passenger));
         }
     }
 
@@ -77,7 +76,6 @@ public class DataInitializer implements CommandLineRunner {
         u.setFirstName(firstName);
         u.setLastName(lastName);
         u.setEmail(email);
-        u.setPasswordHash(passwordEncoder.encode("Test1234!"));
         u.setStatus(User.Status.ACTIVE);
         u.setUniversity(university);
         u.setRoles(new HashSet<>(Arrays.asList(roles)));

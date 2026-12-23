@@ -24,9 +24,6 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
-    private String passwordHash;
-
     private String phone;
 
     @Enumerated(EnumType.STRING)
@@ -77,14 +74,6 @@ public class User {
         this.email = email;
     }
 
-    public String getPasswordHash() {
-        return passwordHash;
-    }
-
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
-    }
-
     public String getPhone() {
         return phone;
     }
@@ -123,5 +112,26 @@ public class User {
 
     public void setRoles(Set<Role> roles) {
         this.roles = roles;
+    }
+
+    /** Augmente a chaque desactivation ou reactivation : les autres services ignorent un evenement plus ancien. */
+    @Column(nullable = false)
+    private long accountVersion = 1;
+
+    /** Vrai tant que Keycloak n'a pas recu le dernier statut et les derniers roles (voir IdentitySync). */
+    @Column(nullable = false)
+    private boolean identityPending;
+
+    public long getAccountVersion() { return accountVersion; }
+    public boolean isIdentityPending() { return identityPending; }
+    public void setIdentityPending(boolean identityPending) { this.identityPending = identityPending; }
+
+    /** Retourne faux si le statut etait deja celui demande. */
+    public boolean changeStatus(Status target) {
+        if (status == target) return false;
+        status = target;
+        accountVersion++;
+        identityPending = true;
+        return true;
     }
 }

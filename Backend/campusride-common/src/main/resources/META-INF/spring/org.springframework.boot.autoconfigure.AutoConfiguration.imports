@@ -1,0 +1,4 @@
+tn.campusride.common.http.HttpClientAutoConfiguration
+tn.campusride.common.security.SecurityAutoConfiguration
+tn.campusride.common.events.EventsAutoConfiguration
+tn.campusride.common.events.ListenerAutoConfiguration

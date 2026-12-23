@@ -20,8 +20,9 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({DuplicatePlateException.class, DataIntegrityViolationException.class})
     ResponseEntity<Map<String, Object>> conflict(RuntimeException ex) {
-        String message = ex instanceof DuplicatePlateException
-                ? ex.getMessage() : "La plaque est déjà utilisée";
+        String message = ex instanceof DuplicatePlateException || String.valueOf(ex.getMessage()).toLowerCase().contains("plate")
+                ? (ex instanceof DuplicatePlateException ? ex.getMessage() : "La plaque est déjà utilisée")
+                : "Opération refusée : données liées ou déjà présentes";
         return response(HttpStatus.CONFLICT, message);
     }
 
@@ -53,6 +54,22 @@ public class ApiExceptionHandler {
         return response(HttpStatus.BAD_REQUEST, message);
     }
 
+    @ExceptionHandler(VehicleInUseException.class)
+    ResponseEntity<Map<String, Object>> inUse(VehicleInUseException ex) {
+        return response(HttpStatus.CONFLICT, ex.getMessage());
+    }
+    @ExceptionHandler(RideServiceUnavailableException.class)
+    ResponseEntity<Map<String, Object>> rideUnavailable(RideServiceUnavailableException ex) {
+        return response(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+    @ExceptionHandler(InvalidVerificationStatusException.class)
+    ResponseEntity<Map<String, Object>> badDecision(InvalidVerificationStatusException ex) {
+        return response(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    ResponseEntity<Map<String, Object>> unreadable(Exception ex) {
+        return response(HttpStatus.BAD_REQUEST, "Corps de requête invalide");
+    }
     private ResponseEntity<Map<String, Object>> response(HttpStatus status, String message) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now());

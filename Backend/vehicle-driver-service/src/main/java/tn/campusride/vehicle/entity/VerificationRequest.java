@@ -56,4 +56,6 @@ public class VerificationRequest {
     public void setRequestedAt(LocalDateTime requestedAt) { this.requestedAt = requestedAt; }
     public LocalDateTime getDecidedAt() { return decidedAt; }
     public void setDecidedAt(LocalDateTime decidedAt) { this.decidedAt = decidedAt; }
+
+    public VerificationRequest(Vehicle vehicle) { this.vehicle = vehicle; }
 }

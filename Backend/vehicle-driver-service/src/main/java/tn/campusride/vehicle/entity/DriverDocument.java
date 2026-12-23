@@ -46,4 +46,10 @@ public class DriverDocument {
     public void setFileName(String fileName) { this.fileName = fileName; }
     public LocalDateTime getUploadedAt() { return uploadedAt; }
     public void setUploadedAt(LocalDateTime uploadedAt) { this.uploadedAt = uploadedAt; }
+
+    public DriverDocument(Vehicle vehicle, DriverDocumentType type, String fileName) {
+        this.vehicle = vehicle;
+        this.type = type;
+        this.fileName = fileName;
+    }
 }

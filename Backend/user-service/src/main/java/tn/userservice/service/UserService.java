@@ -1,5 +1,6 @@
 package tn.userservice.service;
 
+import tn.userservice.dto.UserSummaryResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +47,7 @@ public class UserService {
         }
         Role driver = roleRepository.findByName(Role.Name.DRIVER)
                 .orElseThrow(() -> new IllegalStateException("Rôle DRIVER absent de la base"));
-        user.getRoles().add(driver);   // rejouable : un rôle déjà présent ne change rien
+        if (user.getRoles().add(driver)) user.setIdentityPending(true);   // rejouable ; Keycloak est mis a jour ensuite
         return new DriverRoleResponse(user.getId(), roleNames(user));
     }
 
@@ -62,5 +63,21 @@ public class UserService {
 
     private List<String> roleNames(User user) {
         return user.getRoles().stream().map(r -> r.getName().name()).sorted().toList();
+    }
+
+    @Transactional(readOnly = true)
+    public UserSummaryResponse getSummary(Long id) { return toSummary(findUser(id)); }
+
+    @Transactional(readOnly = true)
+    public List<UserSummaryResponse> findAll() { return userRepository.findAll().stream().map(this::toSummary).toList(); }
+
+    @Transactional(readOnly = true)
+    public List<InternalUserResponse> findByUniversity(Long universityId) {
+        return userRepository.findByUniversityId(universityId).stream().map(this::toInternal).toList();
+    }
+
+    private UserSummaryResponse toSummary(User u) {
+        return new UserSummaryResponse(u.getId(), u.getFirstName(), u.getLastName(), u.getEmail(), u.getStatus().name(),
+                roleNames(u), u.getUniversity() == null ? null : u.getUniversity().getName());
     }
 }

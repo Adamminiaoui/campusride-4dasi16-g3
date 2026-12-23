@@ -1,5 +1,11 @@
 package tn.campusride.vehicle.controller;
 
+import tn.campusride.vehicle.entity.VehicleStatus;
+import tn.campusride.vehicle.service.DriverFileService;
+import tn.campusride.vehicle.service.DriverFileService.VerificationFile;
+import tn.campusride.vehicle.service.DriverFileService.VerificationSummary;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -21,8 +27,10 @@ import tn.campusride.vehicle.service.VerificationDecisionService;
 @Tag(name = "admin-verification-controller", description = "Validation des demandes de vérification de véhicule")
 public class AdminVerificationController {
     private final VerificationDecisionService decisionService;
+    private final DriverFileService files;
 
-    public AdminVerificationController(VerificationDecisionService decisionService) {
+    public AdminVerificationController(VerificationDecisionService decisionService, DriverFileService files) {
+        this.files = files;
         this.decisionService = decisionService;
     }
 
@@ -39,4 +47,14 @@ public class AdminVerificationController {
                                                @Valid @RequestBody VerificationDecisionRequest body) {
         return decisionService.decide(id, body.status(), body.adminComment());
     }
+
+    @GetMapping
+    @Operation(summary = "Demandes de vérification, éventuellement filtrées par statut")
+    public java.util.List<VerificationSummary> list(@RequestParam(name = "status", required = false) VehicleStatus status) {
+        return files.list(status);
+    }
+
+    @GetMapping("/{id}/file")
+    @Operation(summary = "Dossier de vérification (V-B1)", description = "Véhicule et documents, identité (User), réputation (Review).")
+    public VerificationFile file(@PathVariable("id") Long id) { return files.file(id); }
 }

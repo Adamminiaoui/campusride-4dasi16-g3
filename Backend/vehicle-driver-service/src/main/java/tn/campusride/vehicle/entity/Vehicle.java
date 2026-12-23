@@ -65,4 +65,28 @@ public class Vehicle {
     public void setColor(String color) { this.color = color; }
     public VehicleStatus getStatus() { return status; }
     public void setStatus(VehicleStatus status) { this.status = status; }
+
+    /** Compte du conducteur desactive (V-A2). Distinct du statut de verification, qui est conserve. */
+    @Column(nullable = false)
+    private boolean suspended;
+    /** Trajets termines avec ce vehicule (V-A3). */
+    @Column(nullable = false)
+    private int completedRides;
+    @Column(nullable = false)
+    private boolean maintenanceDue;
+
+    public Vehicle(Long driverId, String brand, String model, String plate, int seats, String color) {
+        this.driverId = driverId;
+        this.brand = brand;
+        this.model = model;
+        this.plate = plate;
+        this.seats = seats;
+        this.color = color;
+    }
+    public boolean isSuspended() { return suspended; }
+    public void setSuspended(boolean suspended) { this.suspended = suspended; }
+    public int getCompletedRides() { return completedRides; }
+    public void setCompletedRides(int completedRides) { this.completedRides = completedRides; }
+    public boolean isMaintenanceDue() { return maintenanceDue; }
+    public void setMaintenanceDue(boolean maintenanceDue) { this.maintenanceDue = maintenanceDue; }
 }

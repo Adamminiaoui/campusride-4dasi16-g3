@@ -1,5 +1,8 @@
 package tn.campusride.vehicle.service;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import tn.campusride.vehicle.entity.VerificationRequest;
+import tn.campusride.vehicle.repository.VerificationRequestRepository;
 import org.springframework.stereotype.Service;
 
 import tn.campusride.vehicle.client.UserProfile;
@@ -18,8 +21,13 @@ public class VehicleRegistrationService {
 
     private final VehicleRepository vehicles;
     private final UserServiceClient userService;
+    private final VerificationRequestRepository requests;
+    private final TransactionTemplate tx;
 
-    public VehicleRegistrationService(VehicleRepository vehicles, UserServiceClient userService) {
+    public VehicleRegistrationService(VehicleRepository vehicles, UserServiceClient userService,
+                                      VerificationRequestRepository requests, TransactionTemplate tx) {
+        this.requests = requests;
+        this.tx = tx;
         this.vehicles = vehicles;
         this.userService = userService;
     }
@@ -46,6 +54,11 @@ public class VehicleRegistrationService {
         // Le statut est contrôlé par le serveur : une création commence toujours en attente.
         vehicle.setDriverId(user.id());
         vehicle.setStatus(VehicleStatus.PENDING);
-        return vehicles.save(vehicle);
+        // Le vehicule et sa demande de verification sont crees ensemble, apres l'appel a User.
+        return tx.execute(status -> {
+            Vehicle saved = vehicles.save(vehicle);
+            requests.save(new VerificationRequest(saved));
+            return saved;
+        });
     }
 }

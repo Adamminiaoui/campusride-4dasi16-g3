@@ -1,6 +1,6 @@
 package tn.campusride.vehicle.client;
 
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
@@ -21,7 +21,7 @@ public class UserServiceClient {
     private final String internalKey;
 
     public UserServiceClient(
-            @Qualifier("userServiceRestClientBuilder") RestClient.Builder builder,
+            @LoadBalanced RestClient.Builder builder,
             @Value("${campusride.user-service-url:http://user-service}") String baseUrl,
             @Value("${campusride.internal-key:}") String internalKey) {
         this.restClient = builder.baseUrl(baseUrl).build();

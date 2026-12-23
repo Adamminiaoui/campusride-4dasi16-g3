@@ -32,6 +32,6 @@ public class DriverStatusService {
     }
 
     private boolean has(List<Vehicle> list, VehicleStatus status) {
-        return list.stream().anyMatch(v -> v.getStatus() == status);
+        return list.stream().anyMatch(v -> !v.isSuspended() && v.getStatus() == status);
     }
 }

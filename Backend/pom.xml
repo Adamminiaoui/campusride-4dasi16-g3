@@ -16,6 +16,7 @@
     <name>CampusRide Backend</name>
 
     <modules>
+        <module>campusride-common</module>
         <module>eureka-server</module>
         <module>user-service</module>
         <module>vehicle-driver-service</module>
