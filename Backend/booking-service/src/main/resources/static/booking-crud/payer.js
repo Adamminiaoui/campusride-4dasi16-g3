@@ -8,6 +8,9 @@ const labels = {PENDING: "En attente", CONFIRMED: "Confirmée", CANCELLED: "Annu
 // Same rides as Booking's fake Ride (StubRideClient), until the real Ride service is plugged in.
 const RIDES = [
   {id: 2, when: "Départ demain", driver: 4, price: 5, tag: "Disponible"},
+  {id: 6, when: "Départ dans 2 jours", driver: 1, price: 6, tag: "Disponible"},
+  {id: 7, when: "Départ dans 3 jours", driver: 2, price: 3.5, tag: "Disponible"},
+  {id: 8, when: "Départ dans 4 jours", driver: 6, price: 7, tag: "Disponible"},
   {id: 3, when: "Parti il y a 2 h", driver: 4, price: 5, tag: "Test · déjà parti", expect: "409"},
   {id: 4, when: "Plus aucune place", driver: 5, price: 8.5, tag: "Test · complet", expect: "409"},
   {id: 5, when: "Annulé par le conducteur", driver: 6, price: 4, tag: "Test · annulé", expect: "409"},
