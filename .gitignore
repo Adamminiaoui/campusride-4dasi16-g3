@@ -27,3 +27,6 @@ coverage/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Projet local de test de connectivite Eureka (ne pas versionner)
+/test-eureka-client/

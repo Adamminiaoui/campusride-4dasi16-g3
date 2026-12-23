@@ -1,18 +1,48 @@
 # Vehicle & Driver Service
 
-**Responsable : Ines Mzoughi.**
+Le service persiste trois tables relationnelles, décrites par les entités JPA et générées/mises à jour par Hibernate (`spring.jpa.hibernate.ddl-auto=update`) :
 
-Véhicules, documents et validation des conducteurs.
+- `vehicles` : véhicule et conducteur propriétaire ; la plaque est unique.
+- `driver_documents` : type de document, nom du fichier et date de dépôt, avec une clé étrangère vers `vehicles`. Le fichier lui-même reste dans le stockage du service ; seule son information de référence est persistée.
+- `verification_requests` : demande liée au véhicule, statut (`PENDING`, `VERIFIED`, `REJECTED`), commentaire administrateur, décideur et dates de demande/décision.
 
-Ce dossier initialise uniquement la structure du futur microservice. Il ne contient aucune implémentation ni configuration de lancement.
+Les repositories JPA permettent de lister les documents et les demandes par véhicule ainsi que les demandes par statut. Les routes métier d'upload, de décision administrative et les contrôles d'autorisation ne sont pas encore implémentés.
 
-Le fichier `pom.xml` initialise ce service comme module Maven JAR, avec Java 17 hérité du parent. Depuis la racine du dépôt : `mvn -pl Backend/vehicle-driver-service -am clean verify`. Les dépendances Spring Boot seront ajoutées lors de l’implémentation.
+## Démarrer en local
 
-- Technologies prévues : Java 17, Spring Boot 3, Maven et MySQL 8.
-- Port prévu : 8082.
-- Base MySQL prévue : `vehicle_db`.
-- Sources Java : `src/main/java/tn/campusride/vehicle/`.
-- Ressources : `src/main/resources/`.
-- Tests futurs : `src/test/java/tn/campusride/vehicle/`.
+Depuis ce dossier, avec Java 17 et Maven :
 
-La conception est décrite dans le [dossier technique](../../Documentation/CampusRide_Rapport_technique_v3.docx).
+```bash
+mvn org.springframework.boot:spring-boot-maven-plugin:4.0.10:run
+```
+
+La configuration principale utilise MySQL (`vehicle_db`, port `3306`). Hibernate crée ou complète les trois tables au démarrage. Configurez `spring.datasource.url`, `spring.datasource.username` et `spring.datasource.password` dans `application.properties` selon votre installation.
+
+## Endpoints
+
+| Méthode | URL | Résultat |
+| --- | --- | --- |
+| POST | `/api/vehicles` | Créer, HTTP 201 |
+| GET | `/api/vehicles` | Lister, HTTP 200 |
+| GET | `/api/vehicles/{id}` | Lire un véhicule, HTTP 200 ou 404 |
+| PUT | `/api/vehicles/{id}` | Remplacer les champs, HTTP 200 ou 404 |
+| DELETE | `/api/vehicles/{id}` | Supprimer, HTTP 204 ou 404 |
+
+Exemple de corps JSON pour POST :
+
+```json
+{
+  "driverId": 1,
+  "brand": "Toyota",
+  "model": "Yaris",
+  "plate": "123 TUN 4567",
+  "seats": 5,
+  "color": "Blanche"
+}
+```
+
+Le statut initial est `PENDING`. Un doublon de plaque renvoie HTTP 409 et une requête invalide renvoie HTTP 400.
+
+## Essais Postman
+
+Importer `postman/Vehicle-CRUD.postman_collection.json` dans Postman, démarrer le service puis exécuter les six requêtes dans l'ordre. La collection vérifie la création, la liste, la lecture, la modification, la suppression et le HTTP 404 attendu après suppression. Elle enregistre automatiquement l'identifiant créé dans la variable `vehicleId`.
