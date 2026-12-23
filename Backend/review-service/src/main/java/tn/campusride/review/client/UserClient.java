@@ -24,7 +24,7 @@ public class UserClient {
                       ObjectProvider<LoadBalancerClient> balancers) {
         this.baseUrl = baseUrl.strip().replaceFirst("/+$", "");
         this.balancers = balancers;
-        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(2)).build());
         factory.setReadTimeout(Duration.ofSeconds(3));
         http = builder.requestFactory(factory).build();

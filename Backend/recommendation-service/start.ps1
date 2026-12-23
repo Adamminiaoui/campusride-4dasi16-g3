@@ -1,7 +1,7 @@
 # Lance automatiquement Eureka (si besoin) puis le Recommendation Service.
-# Usage : powershell -ExecutionPolicy Bypass -File .\start.ps1 [-Port 8087] [-NoDemo]
+# Usage : powershell -ExecutionPolicy Bypass -File .\start.ps1 [-Port 8088] [-NoDemo]
 param(
-    [int]$Port = 8087,
+    [int]$Port = 8088,
     [switch]$NoDemo
 )
 $ErrorActionPreference = 'Stop'
@@ -47,7 +47,7 @@ if (-not (Test-Path $python)) {
 # 3. Recommendation Service
 if ($NoDemo) {
     $env:DEMO_MODE = 'false'
-    if (-not $env:JWT_SECRET) { throw 'Definir $env:JWT_SECRET (32 caracteres minimum) avant d''utiliser -NoDemo' }
+    if (-not $env:INTERNAL_API_KEY) { throw 'Definir $env:INTERNAL_API_KEY avant d''utiliser -NoDemo' }
 } else {
     $env:DEMO_MODE = 'true'
 }

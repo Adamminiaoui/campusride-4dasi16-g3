@@ -16,9 +16,10 @@ class RideReviewSummaryServiceTest {
     private final Ride ride = new Ride(10L, 1L, "Tunis", "Ariana", null, "COMPLETED");
     private final Booking passenger = new Booking(10L, 1L, 2L, "COMPLETED");
 
-    @Test void disabledCrudNeverReadsAllBookings() {
-        var client = new RideSummaryClient(RestClient.builder(), "", "", "", false);
-        assertThat(client.bookings()).isNull();
+    @Test void withoutInternalKeyBookingIsNotCalled() {
+        var client = new RideSummaryClient(RestClient.builder(), "", "http://127.0.0.1:1", "");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> client.bookings(10))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("Booking indisponible");
     }
 
     private Review review(long author, long target, int rating, ReviewStatus status) {

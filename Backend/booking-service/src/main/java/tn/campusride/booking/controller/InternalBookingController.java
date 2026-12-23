@@ -77,6 +77,9 @@ public class InternalBookingController {
         return queries.count(rideId, status);
     }
 
+    @GetMapping("/driver/{driverId}")
+    public java.util.List<BookingResponse> byDriver(@PathVariable("driverId") @Positive Long driverId) { return queries.byDriver(driverId); }
+
     @GetMapping("/driver-stats")
     public BookingQueryService.DriverStats driverStats(@RequestParam("driverId") @Positive Long driverId) { return queries.driverStats(driverId); }
 

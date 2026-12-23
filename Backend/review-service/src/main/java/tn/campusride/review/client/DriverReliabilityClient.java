@@ -34,18 +34,15 @@ public class DriverReliabilityClient {
     private final String userUrl;
     private final String vehicleUrl;
     private final String bookingUrl;
-    private final boolean allowBookingCrud;
 
     public DriverReliabilityClient(RestClient.Builder builder, ObjectProvider<LoadBalancerClient> balancers,
             @Value("${USER_URL:}") String userUrl, @Value("${VEHICLE_DRIVER_URL:}") String vehicleUrl,
-            @Value("${review.booking.base-url:}") String bookingUrl,
-            @Value("${B2_BOOKING_CRUD_ENABLED:false}") boolean allowBookingCrud) {
+            @Value("${review.booking.base-url:}") String bookingUrl) {
         this.balancers = balancers;
         this.userUrl = userUrl;
         this.vehicleUrl = vehicleUrl;
         this.bookingUrl = bookingUrl;
-        this.allowBookingCrud = allowBookingCrud;
-        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(2)).build());
         factory.setReadTimeout(Duration.ofSeconds(3));
         this.http = builder.requestFactory(factory).build();
@@ -60,9 +57,8 @@ public class DriverReliabilityClient {
                 Driver.class, VEHICLE_UNAVAILABLE);
     }
 
-    public Booking[] bookings() {
-        if (!allowBookingCrud) throw new DataUnavailable(BOOKING_SOURCE_DISABLED);
-        return get("booking-service", bookingUrl, "/dev/bookings", Booking[].class, BOOKING_UNAVAILABLE);
+    public Booking[] bookings(long driverId) {
+        return get("booking-service", bookingUrl, "/internal/bookings/driver/" + driverId, Booking[].class, BOOKING_UNAVAILABLE);
     }
 
     private <T> T get(String service, String base, String path, Class<T> type, Reason failure) {

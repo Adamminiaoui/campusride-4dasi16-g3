@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class SecurityConfigTest {
     @Test void missingIssuerRejectsAllTokens() {
-        var decoder = new SecurityConfig().jwtDecoder("", "");
+        var decoder = new SecurityConfig().jwtDecoder("", "", "");
         assertThatThrownBy(() -> decoder.decode("arbitrary-token")).isInstanceOf(BadJwtException.class);
     }
 

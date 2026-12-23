@@ -18,17 +18,14 @@ public class RideSummaryClient {
     private final String rideUrl;
     private final String bookingUrl;
     private final String key;
-    private final boolean allowCrud;
 
     public RideSummaryClient(RestClient.Builder builder, @Value("${RIDE_URL:}") String rideUrl,
             @Value("${review.booking.base-url:}") String bookingUrl,
-            @Value("${review.booking.internal-key:}") String key,
-            @Value("${B1_BOOKING_CRUD_ENABLED:false}") boolean allowCrud) {
+            @Value("${review.booking.internal-key:}") String key) {
         this.rideUrl = rideUrl.strip().replaceFirst("/+$", "");
         this.bookingUrl = bookingUrl.strip().replaceFirst("/+$", "");
         this.key = key;
-        this.allowCrud = allowCrud;
-        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(2)).build());
         factory.setReadTimeout(Duration.ofSeconds(3));
         http = builder.requestFactory(factory).build();
@@ -53,12 +50,12 @@ public class RideSummaryClient {
 
     public record Booking(Long rideId, Long driverId, Long passengerId, String status) {}
 
-    // Booking has no internal participant list. Its CRUD list is opt-in for AWD only.
-    public Booking[] bookings() {
-        if (!allowCrud) return null;
-        if (bookingUrl.isBlank()) throw unavailable("Booking");
+    /** Reservations CONFIRMED et COMPLETED du trajet. */
+    public Booking[] bookings(long rideId) {
+        if (bookingUrl.isBlank() || key.isBlank()) throw unavailable("Booking");
         try {
-            var response = http.get().uri(bookingUrl + "/dev/bookings")
+            var response = http.get().uri(bookingUrl + "/internal/bookings/ride/{id}/participants", rideId)
+                    .header("X-Internal-Key", key)
                     .retrieve().toEntity(Booking[].class);
             if (response.getStatusCode().value() != 200) throw unavailable("Booking");
             return response.getBody();

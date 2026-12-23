@@ -44,6 +44,8 @@ public class BookingQueryService {
         return new RideCount(rideId, found.size(), found.stream().mapToInt(Booking::getSeats).sum());
     }
 
+    public List<BookingResponse> byDriver(Long driverId) { return map(bookings.findByDriverId(driverId)); }
+
     public DriverStats driverStats(Long driverId) {
         List<Booking> all = bookings.findByDriverId(driverId);
         return new DriverStats(driverId, all.size(), count(all, BookingStatus.CONFIRMED),

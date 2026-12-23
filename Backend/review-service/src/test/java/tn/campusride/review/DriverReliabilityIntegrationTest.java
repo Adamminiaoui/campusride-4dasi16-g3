@@ -27,14 +27,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:b2;MODE=MySQL;DB_CLOSE_DELAY=-1",
-        "USER_URL=", "VEHICLE_DRIVER_URL=", "review.booking.base-url=", "B2_BOOKING_CRUD_ENABLED=true"})
+        "USER_URL=", "VEHICLE_DRIVER_URL=", "review.booking.base-url="})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class DriverReliabilityIntegrationTest {
     private static final String PATH = "/api/admin/drivers/{id}/reliability";
     private static final String USER = "/internal/users/8";
     private static final String DRIVER = "/internal/drivers/8/status";
-    private static final String BOOKINGS = "/dev/bookings";
+    private static final String BOOKINGS = "/internal/bookings/driver/8";
     @Autowired MockMvc mvc;
     @Autowired ReviewRepository reviews;
     @Autowired ReportRepository reports;

@@ -324,9 +324,9 @@ class ReviewApplicationTest {
     }
 
     @Test void frontendCorsAllowsOnlyConfiguredOrigins() throws Exception {
-        mvc.perform(options("/api/reviews").header("Origin", "http://10.71.100.175:8089")
+        mvc.perform(options("/api/reviews").header("Origin", "http://localhost:8089")
                 .header("Access-Control-Request-Method", "PUT").header("Access-Control-Request-Headers", "Authorization,Content-Type"))
-                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "http://10.71.100.175:8089"));
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:8089"));
         mvc.perform(options("/api/reviews").header("Origin", "http://localhost:5500")
                 .header("Access-Control-Request-Method", "POST").header("Access-Control-Request-Headers", "Authorization,Content-Type"))
                 .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5500"));

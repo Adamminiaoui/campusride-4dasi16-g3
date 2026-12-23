@@ -35,7 +35,7 @@ public class RestBookingClient implements BookingClient {
         this.eligibilityPointer = eligibilityPointer;
 
         var factory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder()
+                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                         .connectTimeout(Duration.ofSeconds(2))
                         .build()
         );

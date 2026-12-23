@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:b1;MODE=MySQL;DB_CLOSE_DELAY=-1",
-        "review.booking.internal-key=b1-local", "B1_BOOKING_CRUD_ENABLED=true"})
+        "review.booking.internal-key=b1-local"})
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 class RideSummaryIntegrationTest {
@@ -44,7 +44,7 @@ class RideSummaryIntegrationTest {
                 var key = headers.getFirst("X-Internal-Key");
                 var path = exchange.getRequestURI().toString();
                 boolean ride = path.equals("/internal/rides/10") && "b1-local".equals(key);
-                boolean booking = path.equals("/dev/bookings") && key == null;
+                boolean booking = path.equals("/internal/bookings/ride/10/participants") && "b1-local".equals(key);
                 if ((!ride && !booking) || headers.containsKey("Authorization") || !exchange.getRequestMethod().equals("GET")) {
                     exchange.sendResponseHeaders(400, -1);
                     return;

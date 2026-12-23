@@ -73,4 +73,10 @@ public class BookingController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Annuler ma reservation (B-B2)", description = "Jusqu'a 2 h avant le depart : places rendues (Ride) et remboursement (Payment).")
     public BookingScenarioService.Cancellation cancel(@PathVariable("id") Long id) { return scenarios.cancel(id, CurrentUser.id()); }
+
+    /** Montre quelle instance repond (test du load balancing). */
+    @GetMapping("/hello")
+    public String hello(@org.springframework.beans.factory.annotation.Value("${server.port}") String port) throws java.net.UnknownHostException {
+        return "Booking Service OK - " + java.net.InetAddress.getLocalHost().getHostName() + ":" + port;
+    }
 }

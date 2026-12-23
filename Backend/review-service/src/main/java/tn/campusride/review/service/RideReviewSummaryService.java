@@ -33,7 +33,7 @@ public class RideReviewSummaryService {
             return new RideReviewSummary(ride, INCOMPLETE_RIDE, null);
         }
         if (!"COMPLETED".equals(ride.status())) return new RideReviewSummary(ride, NOT_COMPLETED, null);
-        Booking[] bookings = client.bookings();
+        Booking[] bookings = client.bookings(rideId);
         if (bookings == null) return new RideReviewSummary(ride, PARTICIPANT_LIST_UNAVAILABLE, null);
         return calculate(ride, bookings, reviews.findByRideId(rideId));
     }

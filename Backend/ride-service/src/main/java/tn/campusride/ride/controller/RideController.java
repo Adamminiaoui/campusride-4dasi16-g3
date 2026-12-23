@@ -113,4 +113,10 @@ public class RideController {
     public RideResponse cancel(@PathVariable("id") Long id) {
         return commands.changeStatus(id, new StatusRequest(RideStatus.CANCELLED, AuthenticatedUser.current().id()));
     }
+
+    /** Montre quelle instance repond (test du load balancing). */
+    @GetMapping("/hello")
+    public String hello(@org.springframework.beans.factory.annotation.Value("${server.port}") String port) throws java.net.UnknownHostException {
+        return "Ride Service OK - " + java.net.InetAddress.getLocalHost().getHostName() + ":" + port;
+    }
 }

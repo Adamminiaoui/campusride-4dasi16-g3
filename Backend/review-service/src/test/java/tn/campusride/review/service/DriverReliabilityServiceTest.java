@@ -14,11 +14,11 @@ import static org.assertj.core.api.Assertions.*;
 import static tn.campusride.review.service.DriverReliabilityService.*;
 
 class DriverReliabilityServiceTest {
-    @Test void disabledSourceDoesNotAttemptDiscovery() {
+    @Test void withoutDiscoveryBookingIsUnavailable() {
         var provider = new DefaultListableBeanFactory().getBeanProvider(LoadBalancerClient.class);
-        var client = new DriverReliabilityClient(RestClient.builder(), provider, "", "", "", false);
-        assertThatThrownBy(client::bookings).isInstanceOf(DataUnavailable.class)
-                .hasMessage("BOOKING_SOURCE_DISABLED");
+        var client = new DriverReliabilityClient(RestClient.builder(), provider, "", "", "");
+        assertThatThrownBy(() -> client.bookings(8)).isInstanceOf(DataUnavailable.class)
+                .hasMessage("BOOKING_UNAVAILABLE");
     }
 
     @ParameterizedTest

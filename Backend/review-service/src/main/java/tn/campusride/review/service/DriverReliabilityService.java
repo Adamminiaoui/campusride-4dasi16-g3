@@ -69,7 +69,7 @@ public class DriverReliabilityService {
             var counts = reports.countReportedReviews(id, ReportStatus.ACCEPTED);
             feedback = new Feedback(rep.reviewCount(), rep.reviewCount() == 0 ? null : rep.averageRating(),
                     counts.getConfirmed(), counts.getDistinctReviews());
-            bookings = aggregate(id, partners.bookings());
+            bookings = aggregate(id, partners.bookings(id));
             if (bookings.completed() == 0) throw new DataUnavailable(NO_COMPLETED_BOOKINGS);
             if (feedback.reviewCount() == 0) throw new DataUnavailable(NO_VISIBLE_REVIEWS);
 

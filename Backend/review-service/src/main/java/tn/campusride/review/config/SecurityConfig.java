@@ -5,6 +5,9 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,7 +34,8 @@ public class SecurityConfig {
     @Bean
     public JwtDecoder jwtDecoder(
             @Value("${review.security.issuer-uri:}") String issuer,
-            @Value("${review.security.audience:}") String audience) {
+            @Value("${review.security.audience:}") String audience,
+            @Value("${review.security.jwk-set-uri:}") String jwkSetUri) {
 
         if (issuer.isBlank()) {
             return token -> {
@@ -41,8 +45,10 @@ public class SecurityConfig {
             };
         }
 
-        NimbusJwtDecoder decoder =
-                JwtDecoders.fromIssuerLocation(issuer);
+        // En Docker l'issuer (vu du navigateur) n'est pas joignable : les cles viennent de l'adresse interne.
+        NimbusJwtDecoder decoder = jwkSetUri.isBlank()
+                ? JwtDecoders.fromIssuerLocation(issuer)
+                : NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
 
         decoder.setJwtValidator(
                 tokenValidator(issuer, audience)
@@ -86,7 +92,8 @@ public class SecurityConfig {
     // Configuration Spring Security
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+            HttpSecurity http,
+            @Value("${review.booking.internal-key:}") String internalKey) throws Exception {
 
         JwtAuthenticationConverter converter =
                 new JwtAuthenticationConverter();
@@ -120,6 +127,12 @@ public class SecurityConfig {
                         )
                 )
                 .authorizeHttpRequests(auth -> auth
+
+                        // Appels entre services : cle interne, sans jeton
+                        .requestMatchers("/internal/**").access((user, context) -> new AuthorizationDecision(
+                                validKey(internalKey, context.getRequest().getHeader("X-Internal-Key"))))
+
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/api/reviews/hello").permitAll()
 
                         // Interface CRUD HTML accessible sans JWT
                         .requestMatchers(
@@ -243,5 +256,10 @@ public class SecurityConfig {
                     )
                     .forEach(result::add);
         }
+    }
+
+    private static boolean validKey(String expected, String provided) {
+        return !expected.isBlank() && provided != null && MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8), provided.getBytes(StandardCharsets.UTF_8));
     }
 }
