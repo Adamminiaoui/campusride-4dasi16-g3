@@ -1,0 +1,228 @@
+{
+  "realm": "campusride",
+  "enabled": true,
+  "displayName": "CampusRide",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      {
+        "name": "PASSENGER",
+        "description": "Reserve et paie des trajets"
+      },
+      {
+        "name": "DRIVER",
+        "description": "Publie des trajets (vehicule verifie)"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Administre la plateforme"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "campusride-frontend",
+      "name": "Site CampusRide",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8089/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8089"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "uid",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "uid",
+            "claim.name": "uid",
+            "jsonType.label": "long",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience campusride-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "campusride-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "campusride-services",
+      "name": "User Service (gestion des comptes)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${KEYCLOAK_SERVICE_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "amine@test.tn",
+      "email": "amine@test.tn",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Amine",
+      "lastName": "Ben Ali",
+      "attributes": {
+        "uid": [
+          "1"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PASSENGER"
+      ]
+    },
+    {
+      "username": "sarra@test.tn",
+      "email": "sarra@test.tn",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Sarra",
+      "lastName": "Trabelsi",
+      "attributes": {
+        "uid": [
+          "2"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PASSENGER",
+        "DRIVER"
+      ]
+    },
+    {
+      "username": "admin@campusride.tn",
+      "email": "admin@campusride.tn",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Admin",
+      "lastName": "CampusRide",
+      "attributes": {
+        "uid": [
+          "3"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "yassine@test.tn",
+      "email": "yassine@test.tn",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Yassine",
+      "lastName": "Gharbi",
+      "attributes": {
+        "uid": [
+          "4"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PASSENGER",
+        "DRIVER"
+      ]
+    },
+    {
+      "username": "ines@test.tn",
+      "email": "ines@test.tn",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Ines",
+      "lastName": "Mejri",
+      "attributes": {
+        "uid": [
+          "5"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PASSENGER"
+      ]
+    },
+    {
+      "username": "service-account-campusride-services",
+      "enabled": true,
+      "serviceAccountClientId": "campusride-services",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-realm"
+        ]
+      }
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"min\": 3, \"max\": 255}}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"max\": 255}}}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"max\": 255}}}, {\"name\": \"uid\", \"displayName\": \"Identifiant CampusRide\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}}]}"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,5 +1,7 @@
 # Booking Service
 
+> **Version finale.** Ce service tourne avec Docker Compose et s'utilise par la Gateway (http://localhost:8089). Lancement : [README principal](../../README.md). Endpoints et événements : [scénarios](../../docs/SCENARIOS_STATUS.md). Le texte ci-dessous décrit l'étape précédente du projet.
+
 **Responsable : Adam Miniaoui.** Java 17, Spring Boot 4.0.10, Spring Cloud 2025.1.5. Ports **8094** et **8096**, nom Eureka **booking-service**.
 
 Le profil `crud` propose une interface locale pour les tables `bookings` et `booking_status_history` dans `booking_db`. JWT, Gateway, Ride, Payment, Notification et Cancellation restent a integrer.

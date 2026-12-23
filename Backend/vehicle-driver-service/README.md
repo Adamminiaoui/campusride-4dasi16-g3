@@ -1,5 +1,7 @@
 # Vehicle & Driver Service
 
+> **Version finale.** Ce service tourne avec Docker Compose et s'utilise par la Gateway (http://localhost:8089). Lancement : [README principal](../../README.md). Endpoints et événements : [scénarios](../../docs/SCENARIOS_STATUS.md). Le texte ci-dessous décrit l'étape précédente du projet.
+
 Le service persiste trois tables relationnelles, décrites par les entités JPA et générées/mises à jour par Hibernate (`spring.jpa.hibernate.ddl-auto=update`) :
 
 - `vehicles` : véhicule et conducteur propriétaire ; la plaque est unique.

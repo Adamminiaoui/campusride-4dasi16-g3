@@ -27,6 +27,7 @@ public class PendingReview {
         this.rideId = rideId;
         this.expiresAt = expiresAt;
     }
+    public String getInvitationId() { return invitationId; }
     public Long getTargetUserId() { return targetUserId; }
     public Long getRideId() { return rideId; }
     public Instant getExpiresAt() { return expiresAt; }

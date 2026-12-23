@@ -129,6 +129,13 @@ def journey():
     check("trop tard pour annuler (RideDepartingSoon) : 409", lambda: status(409, call("DELETE", f"/api/bookings/{q_soon['id']}", token=q["token"])))
     check("cloture avant le depart refusee : 409", lambda: status(409, call("POST", f"/api/bookings/ride/{late['id']}/complete-ride", token=d1["token"])))
 
+    check("vehicule utilise par un trajet : suppression refusee 409 (Vehicle -> Ride)", lambda: status(409, call("DELETE", f"/api/vehicles/{d1['car']}", token=d1["token"])))
+    over = check("vue d'ensemble du conducteur (Vehicle + Ride + Review)", lambda: ok(call("GET", "/api/vehicles/me/overview", token=d1["token"])))
+    check("vue d'ensemble sans section manquante", lambda: over["unavailableSections"] == [])
+    check("fermer son compte avec une reservation : 409 (User + Booking + Ride)", lambda: status(409, call("DELETE", "/api/users/me", token=q["token"])))
+    leaver = person("Rania")
+    check("fermer son compte sans rien en cours", lambda: call("DELETE", "/api/users/me", token=leaver["token"]).status in (200, 204) and status(403, call("POST", "/api/auth/login", {"email": leaver["email"], "password": "Essai-" + RUN})))
+
     print("\n== Annulation d'un trajet (evenements)")
     check("trajet annule par le conducteur", lambda: ok(call("PUT", f"/api/rides/{late2['id']}/cancel", token=d2["token"]))["status"] == "CANCELLED")
     def booking_of(user, booking):
@@ -147,6 +154,7 @@ def journey():
     check("tableau de bord complet (User + Booking + Payment + Review)", lambda: ok(call("GET", "/api/users/me/dashboard", token=q["token"]))["unavailableSections"] == [])
     check("avis sans avoir voyage refuse", lambda: call("POST", "/api/reviews", {"rideId": soon[1]["id"], "targetUserId": d2["id"], "rating": 1}, q["token"]).status in (403, 409, 422))
     check("avis de Qamar (Review -> Booking)", lambda: ok(call("POST", "/api/reviews", {"rideId": soon[0]["id"], "targetUserId": d1["id"], "rating": 5, "comment": "Parfait"}, q["token"]), 201) and True)
+    check("avis donne : l'invitation disparait du tableau de bord", lambda: ok(call("GET", "/api/users/me/dashboard", token=q["token"]))["reviewsToWrite"] == [])
     bad = [check(f"avis {i + 1} de Pedro", lambda d=d, r=r: ok(call("POST", "/api/reviews", {"rideId": r["id"], "targetUserId": d["id"], "rating": 1, "comment": "Texte deplace"}, p["token"]), 201)) for i, (d, r) in enumerate(zip((d1, d2, d3), soon))]
     check("ReputationUpdated -> profil de confiance chez User", lambda: wait_for(lambda: ok(call("GET", f"/api/users/{d1['id']}/trust-profile", token=q["token"]))["reviewCount"] == 2, what="reputation"))
     check("synthese des avis d'un trajet (Review + Ride + Booking)", lambda: ok(call("GET", f"/api/admin/reviews/rides/{soon[0]['id']}/summary", token=admin))["statistics"]["received"] == 2)
@@ -163,8 +171,12 @@ def journey():
     check("connexion refusee : 403", lambda: status(403, call("POST", "/api/auth/login", {"email": p["email"], "password": "Essai-" + RUN})))
     check("UserDisabled -> reservation future annulee", lambda: wait_for(lambda: booking_of(p, b_late)["status"] == "CANCELLED", what="annulation"))
     check("places rendues par Ride", lambda: wait_for(lambda: ok(call("GET", f"/api/rides/{late['id']}"))["availableSeats"] == 4, what="places"))
+    invited = lambda: ok(call("GET", "/api/users/me/dashboard", token=login(d1["email"], "Essai-" + RUN)))["reviewsToWrite"]
+    check("conducteur : une invitation a noter en attente", lambda: len(invited()) >= 1)
     check("conducteur desactive -> trajet annule et vehicule suspendu", lambda: status(200, call("PUT", f"/api/admin/users/{d1['id']}/status", {"status": "DISABLED"}, admin)) and wait_for(lambda: ok(call("GET", f"/api/rides/{late['id']}"))["status"] == "CANCELLED" and ok(call("GET", f"/api/vehicles/{d1['car']}", token=admin))["suspended"], what="suspension"))
     check("UserReactivated -> vehicule de nouveau actif", lambda: status(200, call("PUT", f"/api/admin/users/{d1['id']}/status", {"status": "ACTIVE"}, admin)) and wait_for(lambda: not ok(call("GET", f"/api/vehicles/{d1['car']}", token=admin))["suspended"], what="reactivation"))
+
+    check("UserDisabled -> invitations annulees par Review", lambda: wait_for(lambda: invited() == [], what="invitations"))
 
     print("\n== Payment, administration")
     pay = next(x for x in ok(call("GET", "/api/payments/mine", token=q["token"])) if x["bookingId"] == q_soon["id"])

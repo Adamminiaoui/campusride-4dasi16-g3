@@ -1,0 +1,1107 @@
+{
+ "info": {
+  "_postman_id": "739442c8-475c-413b-9e5c-4441c3a5fc88",
+  "name": "CampusRide v2 (Gateway 8089)",
+  "description": "Lancer la collection entière dans l'ordre, ou commencer par le dossier 0. Aucun appel direct à un service.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "0 Connexion",
+   "item": [
+    {
+     "name": "Connexion passager",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/auth/login",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "auth",
+        "login"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"email\": \"ines@test.tn\",\n  \"password\": \"{{demoPassword}}\"\n}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+         "pm.collectionVariables.set('passenger', pm.response.json().token);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Connexion conducteur",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/auth/login",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "auth",
+        "login"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"email\": \"sarra@test.tn\",\n  \"password\": \"{{demoPassword}}\"\n}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+         "pm.collectionVariables.set('driver', pm.response.json().token);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Connexion administrateur",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/auth/login",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "auth",
+        "login"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"email\": \"admin@campusride.tn\",\n  \"password\": \"{{demoPassword}}\"\n}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+         "pm.collectionVariables.set('admin', pm.response.json().token);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "1 Sécurité",
+   "item": [
+    {
+     "name": "Sans jeton : 401",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{gateway}}/api/bookings/mine",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "bookings",
+        "mine"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Passager sur l'administration : 403",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{passenger}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/admin/users",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "admin",
+        "users"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Chemin interne : 404",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/internal/users/1",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "internal",
+        "users",
+        "1"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "2 Parcours passager",
+   "item": [
+    {
+     "name": "Rechercher un trajet (Ride + Review)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{gateway}}/api/rides?sort=departure",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "rides"
+       ],
+       "query": [
+        {
+         "key": "sort",
+         "value": "departure"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+         "const r = pm.response.json().content.map(x => x.ride).filter(x => x.availableSeats > 0 && x.driverId === 2 && new Date(x.departureTime) - Date.now() > 3 * 3600e3)[0];",
+         "pm.test('un trajet de Sarra est disponible', () => pm.expect(r).to.exist);",
+         "pm.collectionVariables.set('rideId', r.id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Fiche complète (Ride + User + Vehicle + Review)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{gateway}}/api/rides/{{rideId}}/full",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "rides",
+        "{{rideId}}",
+        "full"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Carte refusée : 402",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{passenger}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/bookings",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "bookings"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"rideId\": {{rideId}},\n  \"seats\": 1,\n  \"cardNumber\": \"4000000000000002\"\n}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 402', () => pm.response.to.have.status(402));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Réserver et payer (Booking + Ride + Payment)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{passenger}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/bookings",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "bookings"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"rideId\": {{rideId}},\n  \"seats\": 1,\n  \"cardNumber\": \"4242424242424242\"\n}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+         "pm.collectionVariables.set('bookingId', pm.response.json().booking.id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Mes réservations",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{passenger}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/bookings/mine",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "bookings",
+        "mine"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Passagers du trajet, vus par le conducteur (Booking + User)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{driver}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/bookings/ride/{{rideId}}",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "bookings",
+        "ride",
+        "{{rideId}}"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Annuler : places rendues et remboursement",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{passenger}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/bookings/{{bookingId}}",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "bookings",
+        "{{bookingId}}"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Mes paiements",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{passenger}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/payments/mine",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "payments",
+        "mine"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Mon tableau de bord (User + Booking + Payment + Review)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{passenger}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/users/me/dashboard",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "users",
+        "me",
+        "dashboard"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "3 Conducteur",
+   "item": [
+    {
+     "name": "Mes véhicules",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{driver}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/vehicles/me",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "vehicles",
+        "me"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Vue d'ensemble (Vehicle + Ride + Review)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{driver}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/vehicles/me/overview",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "vehicles",
+        "me",
+        "overview"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Mes trajets",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{driver}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/rides/mine",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "rides",
+        "mine"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Mes revenus (Payment + Ride + Booking)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{driver}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/payments/driver/earnings",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "payments",
+        "driver",
+        "earnings"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "4 Administration",
+   "item": [
+    {
+     "name": "Utilisateurs",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/admin/users",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "admin",
+        "users"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Fiche conducteur (User + Vehicle)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/admin/users/2/driver-file",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "admin",
+        "users",
+        "2",
+        "driver-file"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Demandes de vérification",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/admin/verifications?status=VERIFIED",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "admin",
+        "verifications"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "VERIFIED"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Signalements",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/admin/reports?status=OPEN",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "admin",
+        "reports"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "OPEN"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Fiabilité d'un conducteur (Review + 3 services)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/admin/drivers/2/reliability",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "admin",
+        "drivers",
+        "2",
+        "reliability"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Bilan des paiements (Payment + 3 services)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/admin/payments/report?from=2026-01-01&to=2026-12-31",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "admin",
+        "payments",
+        "report"
+       ],
+       "query": [
+        {
+         "key": "from",
+         "value": "2026-01-01"
+        },
+        {
+         "key": "to",
+         "value": "2026-12-31"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "5 Recommendation (Python)",
+   "item": [
+    {
+     "name": "Conducteurs fiables",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{passenger}}"
+       }
+      ],
+      "url": {
+       "raw": "{{gateway}}/api/recommendations/drivers?limit=5",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "recommendations",
+        "drivers"
+       ],
+       "query": [
+        {
+         "key": "limit",
+         "value": "5"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Liaisons populaires",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{gateway}}/api/recommendations/popular-routes",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "recommendations",
+        "popular-routes"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "6 Load balancing (à lancer plusieurs fois)",
+   "item": [
+    {
+     "name": "Booking : ordre aléatoire",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{gateway}}/api/bookings/hello",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "bookings",
+        "hello"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Review : chacun son tour",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{gateway}}/api/reviews/hello",
+       "host": [
+        "{{gateway}}"
+       ],
+       "path": [
+        "api",
+        "reviews",
+        "hello"
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "variable": [
+  {
+   "key": "gateway",
+   "value": "http://localhost:8089"
+  },
+  {
+   "key": "demoPassword",
+   "value": "Campus-2026"
+  },
+  {
+   "key": "passenger",
+   "value": ""
+  },
+  {
+   "key": "driver",
+   "value": ""
+  },
+  {
+   "key": "admin",
+   "value": ""
+  },
+  {
+   "key": "rideId",
+   "value": ""
+  },
+  {
+   "key": "bookingId",
+   "value": ""
+  }
+ ]
+}

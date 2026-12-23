@@ -1,5 +1,7 @@
 # Ride Service
 
+> **Version finale.** Ce service tourne avec Docker Compose et s'utilise par la Gateway (http://localhost:8089). Lancement : [README principal](../../README.md). Endpoints et événements : [scénarios](../../docs/SCENARIOS_STATUS.md). Le texte ci-dessous décrit l'étape précédente du projet.
+
 **Responsable : Ahmed Aatrous.** Java 17, Spring Boot 4.0.10, Spring Cloud 2025.1.5. Port **8083**, nom Eureka **ride-service**, base **ride_db** (compte `ride_svc`).
 
 - Sans profil : le service demarre sans base et s'enregistre sur Eureka.

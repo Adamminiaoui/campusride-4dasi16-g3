@@ -1,5 +1,7 @@
 # payment-service
 
+> **Version finale.** Ce service tourne avec Docker Compose et s'utilise par la Gateway (http://localhost:8089). Lancement : [README principal](../../README.md). Endpoints et événements : [scénarios](../../docs/SCENARIOS_STATUS.md). Le texte ci-dessous décrit l'étape précédente du projet.
+
 ## Rôle
 Service de paiement de la plateforme CampusRide.  
 Gère les transactions de paiement des réservations de covoiturage.  

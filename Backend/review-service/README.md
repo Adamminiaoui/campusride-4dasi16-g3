@@ -1,5 +1,7 @@
 # CampusRide · Review Service
 
+> **Version finale.** Ce service tourne avec Docker Compose et s'utilise par la Gateway (http://localhost:8089). Lancement : [README principal](../../README.md). Endpoints et événements : [scénarios](../../docs/SCENARIOS_STATUS.md). Le texte ci-dessous décrit l'étape précédente du projet. Review utilise désormais **MySQL** : le script V003 a été adapté.
+
 **Amine Bel Haj — AWD** · Java 17 · Spring Boot 3.5.16 · Spring Cloud 2025.0.3 · MariaDB · RabbitMQ
 
 Review gère les avis, la réputation et la modération. Le [compte rendu individuel](docs/AWD.md) présente les sept fonctionnalités, les preuves de validation et les contrats partenaires attendus.

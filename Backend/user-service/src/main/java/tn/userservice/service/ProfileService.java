@@ -16,6 +16,7 @@ import tn.userservice.client.PaymentClient;
 import tn.userservice.client.PaymentSummaryResponse;
 import tn.userservice.dto.*;
 import tn.userservice.exception.DownstreamUnavailableException;
+import tn.userservice.entity.PendingReview;
 import tn.userservice.repository.PendingReviewRepository;
 import tn.userservice.repository.UserReputationRepository;
 
@@ -24,6 +25,9 @@ import tn.userservice.repository.UserReputationRepository;
 public class ProfileService {
     private record Reputation(Long userId, BigDecimal averageRating, Integer reviewCount) {}
     private static final ParameterizedTypeReference<List<Map<String, Object>>> BOOKINGS = new ParameterizedTypeReference<>() {};
+    record OpenInvitation(String invitationId) {}
+    private static final org.springframework.core.ParameterizedTypeReference<List<OpenInvitation>> INVITATIONS =
+            new org.springframework.core.ParameterizedTypeReference<>() {};
     private final UserService users;
     private final UserReputationRepository copies;
     private final PendingReviewRepository pending;
@@ -76,10 +80,23 @@ public class ProfileService {
         var bookings = section(unavailable, "booking",
                 () -> booking.get(BOOKINGS, "/internal/bookings?userId={id}", id));
         PaymentSummaryResponse payment = section(unavailable, "payment", () -> payments.getSummary(id));
-        var toReview = pending.findByAuthorIdAndExpiresAtAfterOrderByExpiresAt(id, Instant.now()).stream()
+        var toReview = openInvitations(id).stream()
                 .map(p -> new DashboardResponse.PendingReviewItem(p.getRideId(), p.getTargetUserId(), p.getExpiresAt())).toList();
         return new DashboardResponse(id, trust.firstName(), trust.averageRating(), trust.reviewCount(), trust.trustLevel(),
                 bookings, payment, toReview, unavailable);
+    }
+
+    /** Review sait quelles invitations sont encore ouvertes (avis donne, compte desactive). S'il est en panne : copie locale. */
+    private List<PendingReview> openInvitations(Long id) {
+        List<PendingReview> local = pending.findByAuthorIdAndExpiresAtAfterOrderByExpiresAt(id, Instant.now());
+        if (local.isEmpty()) return local;
+        try {
+            var open = review.get(INVITATIONS, "/internal/reviews/invitations?authorId={id}", id).stream()
+                    .map(OpenInvitation::invitationId).toList();
+            return local.stream().filter(p -> open.contains(p.getInvitationId())).toList();
+        } catch (RemoteException ex) {
+            return local;
+        }
     }
 
     private static <T> T section(List<String> unavailable, String name, Supplier<T> call) {

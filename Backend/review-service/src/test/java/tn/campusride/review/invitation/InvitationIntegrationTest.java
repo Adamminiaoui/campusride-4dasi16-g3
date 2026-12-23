@@ -22,6 +22,7 @@ import static tn.campusride.review.invitation.C1TestProducer.*;
 @ActiveProfiles({"test","c1"})
 @Sql("/db/migration/V001__review_invitations.sql")
 class InvitationIntegrationTest {
+    @Autowired InternalInvitationController internal;
     @Autowired InvitationConsumer consumer;
     @Autowired InvitationStore store;
     @Autowired JdbcTemplate db;
@@ -86,6 +87,8 @@ class InvitationIntegrationTest {
         reviews.createReview(11L, new CreateReviewRequest(10L, 22L, 5, "C1"));
         assertThat(count("review_invitations WHERE author_id=11 AND status='COMPLETED'")).isOne();
         assertThat(count("review_invitations WHERE author_id=22 AND status='PENDING'")).isOne();
+        assertThat(internal.open(11L)).isEmpty();
+        assertThat(internal.open(22L)).hasSize(1);
         when(clock.millis()).thenReturn(now.plus(Duration.ofDays(7)).toEpochMilli());
         store.reconcile();
         assertThat(count("review_invitations WHERE status='EXPIRED'")).isOne();

@@ -1,11 +1,9 @@
 # Documentation
 
-- [Présentation de la séance 4](Presentation/CampusRide_Presentation_Seance4_FR.pptx).
-- [Diagramme d’architecture globale](Diagrams/07-architecture-globale.png).
-- [Diagrammes de classes des sept microservices](Diagrams/Diagrammes-de-classes/).
-- [Index des vingt diagrammes du projet](Diagrams/README.md) : cas d’utilisation, séquences, classes, états et dépendances.
-- [Dossier technique Word, version 3](CampusRide_Rapport_technique_v3.docx).
+- [Architecture et séquences finales](Diagrams/ARCHITECTURE-FINALE.md)
+- [Collection Postman](CampusRide.postman_collection.json) : à importer puis lancer en entier, tout passe par le port 8089
+- [Realm Keycloak](realm-campusride.json) : importé automatiquement par Docker ; les secrets y sont des variables
+- [Présentation](Presentation/)
+- [Lancement, tests, sécurité et décisions](../docs/)
 
-Le rapport et la présentation sont conservés tels que fournis. Les diagrammes proviennent des images intégrées au rapport technique. Pour préparer le développement, le découpage et les ports documentés dans les README suivent le rapport technique v3.
-
-L’arborescence du dépôt regroupe les services dans `Backend/` et l’application cliente dans `Frontend/`, conformément à la consigne de remise.
+Conception de la validation 1, conservée telle quelle : [rapport technique](CampusRide_Rapport_technique_v3.docx) et [vingt diagrammes](Diagrams/README.md).
