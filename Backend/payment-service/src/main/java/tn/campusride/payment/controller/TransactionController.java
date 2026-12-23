@@ -1,5 +1,6 @@
 package tn.campusride.payment.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,6 +15,7 @@ import java.util.List;
  * Contrôleur REST de consultation des transactions (lecture seule).
  */
 @RestController
+@PreAuthorize("hasRole('ADMIN')")
 @RequestMapping("/api/transactions")
 public class TransactionController {
 

@@ -117,6 +117,10 @@ public class Refund {
         this.amount = amount;
     }
 
+    public void setRefundedBy(String refundedBy) {
+        this.refundedBy = refundedBy;
+    }
+
     public void setReason(String reason) {
         this.reason = reason;
     }

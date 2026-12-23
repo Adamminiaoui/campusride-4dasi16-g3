@@ -48,9 +48,9 @@ import tn.campusride.booking.repository.BookingStatusHistoryRepository;
     "eureka.client.enabled=false",
     "spring.cloud.discovery.enabled=false",
     "booking.internal-key=test-internal-key",
-    "booking.jwt.secret=" + BookAndPayIntegrationTest.SECRET,
     "booking.ride.client=stub"
 })
+@org.springframework.context.annotation.Import(TestTokens.class)
 class BookAndPayIntegrationTest {
     static final String SECRET = "test-secret-for-booking-jwt-checks-0123456789-abcdefghijklmnopqrstuvwxyz";
     private static final long PASSENGER = 1, DRIVER = 4;
@@ -75,12 +75,12 @@ class BookAndPayIntegrationTest {
         String body = body(2, 1, VALID_CARD);
         assertThat(post(body, null).statusCode()).isEqualTo(401);
         assertThat(post(body, "Bearer not.a.jwt").statusCode()).isEqualTo(401);
-        String forged = Jwts.builder().claim("userId", PASSENGER).setExpiration(inMinutes(30))
+        String forged = Jwts.builder().claim("uid", PASSENGER).setExpiration(inMinutes(30))
             .signWith(Keys.hmacShaKeyFor("another-secret-another-secret-another-secret-0123".getBytes(StandardCharsets.UTF_8)))
             .compact();
         assertThat(post(body, "Bearer " + forged).statusCode()).isEqualTo(401);
-        assertThat(post(body, "Bearer " + token(Map.of("userId", PASSENGER), inMinutes(-5))).statusCode()).isEqualTo(401);
-        assertThat(post(body, "Bearer " + token(Map.of("userId", PASSENGER), null)).statusCode()).isEqualTo(401);
+        assertThat(post(body, "Bearer " + token(Map.of("uid", PASSENGER), inMinutes(-5))).statusCode()).isEqualTo(401);
+        assertThat(post(body, "Bearer " + token(Map.of("uid", PASSENGER), null)).statusCode()).isEqualTo(401);
         assertThat(bookings.count()).isZero();
         verifyNoInteractions(payments);
     }
@@ -106,11 +106,11 @@ class BookAndPayIntegrationTest {
     }
 
     @Test
-    void identityComesFromTheTokenWhateverTheClaimName() throws Exception {
+    void identityComesFromTheUidClaimWhateverItsJsonType() throws Exception {
         when(payments.pay(any())).thenAnswer(call -> paid(call.getArgument(0)));
 
         HttpResponse<String> response = post(body(2, 1, VALID_CARD),
-            "Bearer " + token(Map.of("sub", "7", "roles", List.of("ROLE_PASSENGER")), inMinutes(30)));
+            "Bearer " + token(Map.of("sub", "c0ffee", "uid", "7"), inMinutes(30)));
 
         assertThat(response.statusCode()).isEqualTo(201);
         assertThat(bookings.findAll().get(0).getPassengerId()).isEqualTo(7L);
@@ -198,7 +198,7 @@ class BookAndPayIntegrationTest {
     }
 
     private static String bearer(long userId) {
-        return "Bearer " + token(Map.of("userId", userId, "roles", List.of("PASSENGER")), inMinutes(30));
+        return "Bearer " + token(Map.of("uid", userId, "realm_access", Map.of("roles", List.of("PASSENGER"))), inMinutes(30));
     }
 
     private static String token(Map<String, Object> claims, Date expiration) {

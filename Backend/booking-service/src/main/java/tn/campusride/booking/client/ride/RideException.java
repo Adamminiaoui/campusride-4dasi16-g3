@@ -9,6 +9,8 @@ public class RideException extends RuntimeException {
         NOT_FOUND(HttpStatus.NOT_FOUND),
         /** 409 RIDE_FULL: not enough seats left (atomic on Ride's side). */
         FULL(HttpStatus.CONFLICT),
+        /** 409 : trajet clos, deja parti ou pas encore parti. */
+        CONFLICT(HttpStatus.CONFLICT),
         UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE);
 
         private final HttpStatus status;

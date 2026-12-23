@@ -88,4 +88,32 @@ public interface RideRepository extends JpaRepository<Ride, Long>, JpaSpecificat
                and r.availableSeats + :n <= r.totalSeats
             """)
     int releaseSeats(@Param("id") Long id, @Param("n") int n);
+
+    @EntityGraph(attributePaths = {"departureCity", "destinationCity"})
+    List<Ride> findTop50ByStatusInAndDepartureAnnouncedFalseAndDepartureTimeBetweenOrderByDepartureTimeAsc(
+            Collection<RideStatus> statuses, LocalDateTime from, LocalDateTime to);
+
+    /** Une seule instance de Ride obtient 1 : l'evenement n'est donc publie qu'une fois. */
+    @Modifying
+    @Query("update Ride r set r.departureAnnounced = true where r.id = :id and r.departureAnnounced = false")
+    int markAnnounced(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Ride r where r.id = :id")
+    Optional<Ride> findForUpdate(@Param("id") Long id);
+
+    long countByDriverIdAndStatus(Long driverId, RideStatus status);
+
+    @EntityGraph(attributePaths = {"departureCity", "destinationCity"})
+    @Query("""
+            select r from Ride r
+             where r.status = tn.campusride.ride.entity.RideStatus.PUBLISHED and r.departureTime > :now
+               and (:from is null or r.departureCity.id = :from) and (:to is null or r.destinationCity.id = :to)
+               and (:start is null or r.departureTime >= :start) and (:end is null or r.departureTime < :end)
+               and (:maxPrice is null or r.pricePerSeat <= :maxPrice) and r.availableSeats >= :minSeats
+             order by r.departureTime""")
+    List<Ride> search(@Param("now") LocalDateTime now, @Param("from") Long from, @Param("to") Long to,
+                      @Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
+                      @Param("maxPrice") java.math.BigDecimal maxPrice, @Param("minSeats") int minSeats,
+                      org.springframework.data.domain.Limit limit);
 }

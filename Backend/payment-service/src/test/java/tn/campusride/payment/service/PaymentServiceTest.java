@@ -8,8 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import tn.campusride.payment.client.BookingClient;
-import tn.campusride.payment.client.BookingClientResponse;
 import tn.campusride.payment.client.UserClient;
 import tn.campusride.payment.client.UserClientResponse;
 import tn.campusride.payment.dto.InternalPaymentRequest;
@@ -22,11 +20,6 @@ import tn.campusride.payment.entity.Payment;
 import tn.campusride.payment.entity.Refund;
 import tn.campusride.payment.entity.Transaction;
 import tn.campusride.payment.enums.PaymentStatus;
-import tn.campusride.payment.exception.BookingAlreadyPaidException;
-import tn.campusride.payment.exception.BookingAmountMismatchException;
-import tn.campusride.payment.exception.BookingCancelledException;
-import tn.campusride.payment.exception.BookingNotConfirmedException;
-import tn.campusride.payment.exception.BookingNotFoundException;
 import tn.campusride.payment.exception.BookingNotRefundableException;
 import tn.campusride.payment.exception.DuplicatePaymentException;
 import tn.campusride.payment.exception.PaymentDeclinedException;
@@ -46,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -58,7 +52,10 @@ class PaymentServiceTest {
     @Mock private TransactionRepository transactionRepository;
     @Mock private PaymentMapper paymentMapper;
     @Mock private UserClient userClient;
-    @Mock private BookingClient bookingClient;
+    @Mock private tn.campusride.payment.repository.DriverEarningRepository earnings;
+    @Mock private tn.campusride.common.events.EventPublisher events;
+    @org.mockito.Spy private org.springframework.transaction.support.TransactionOperations transactions =
+            org.springframework.transaction.support.TransactionOperations.withoutTransaction();
 
     @InjectMocks
     private PaymentService paymentService;
@@ -85,12 +82,6 @@ class PaymentServiceTest {
     // Helpers
     // =========================================================================
 
-    /** Crée une réservation valide pour les tests de processPayment. */
-    private BookingClientResponse validBooking() {
-        return new BookingClientResponse(BOOKING_ID, USER_ID, RIDE_ID, AMOUNT,
-                "CONFIRMED", true, false, false);
-    }
-
     /** Crée une requête de paiement interne standard. */
     private InternalPaymentRequest paymentRequest(String card) {
         return new InternalPaymentRequest(BOOKING_ID, USER_ID, RIDE_ID, AMOUNT, card);
@@ -98,7 +89,6 @@ class PaymentServiceTest {
 
     /** Stub minimal : booking valide + user actif + pas de doublon. */
     private void stubHappyPath() {
-        when(bookingClient.getBooking(BOOKING_ID)).thenReturn(validBooking());
         when(userClient.getUserById(USER_ID)).thenReturn(new UserClientResponse(USER_ID, "ACTIVE", true));
         when(paymentRepository.existsByBookingIdAndStatusIn(eq(BOOKING_ID), anyList())).thenReturn(false);
     }
@@ -201,105 +191,27 @@ class PaymentServiceTest {
             PaymentResponse result = paymentService.processPayment(paymentRequest("4242424242424242"));
 
             assertThat(result.id()).isEqualTo(1L);
-            verify(bookingClient).getBooking(BOOKING_ID);
             verify(userClient).getUserById(USER_ID);
             verify(paymentRepository).save(any(Payment.class));
+            verify(events).publish(eq("PaymentCompleted"), eq("payment.completed.v1"), anyMap());
             verify(transactionRepository).save(any(Transaction.class));
-        }
-
-        @Test
-        @DisplayName("booking introuvable (404) → BookingNotFoundException")
-        void bookingNotFound_throws() {
-            when(bookingClient.getBooking(BOOKING_ID)).thenThrow(new BookingNotFoundException(BOOKING_ID));
-
-            assertThatThrownBy(() -> paymentService.processPayment(paymentRequest("4242424242424242")))
-                    .isInstanceOf(BookingNotFoundException.class)
-                    .hasMessageContaining("101");
-
-            verify(paymentRepository, never()).save(any());
-            verify(userClient, never()).getUserById(any());
-        }
-
-        @Test
-        @DisplayName("booking annulé (cancelled=true) → BookingCancelledException")
-        void bookingCancelled_throws() {
-            BookingClientResponse cancelled = new BookingClientResponse(
-                    BOOKING_ID, USER_ID, RIDE_ID, AMOUNT, "CANCELLED", false, true, false);
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(cancelled);
-
-            assertThatThrownBy(() -> paymentService.processPayment(paymentRequest("4242424242424242")))
-                    .isInstanceOf(BookingCancelledException.class)
-                    .hasMessageContaining("101");
-
-            verify(paymentRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("booking non confirmé (status=PENDING) → BookingNotConfirmedException")
-        void bookingNotConfirmed_throws() {
-            BookingClientResponse pending = new BookingClientResponse(
-                    BOOKING_ID, USER_ID, RIDE_ID, AMOUNT, "PENDING", false, false, false);
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(pending);
-
-            assertThatThrownBy(() -> paymentService.processPayment(paymentRequest("4242424242424242")))
-                    .isInstanceOf(BookingNotConfirmedException.class)
-                    .hasMessageContaining("PENDING");
-
-            verify(paymentRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("booking déjà payé selon booking-service (paid=true) → BookingAlreadyPaidException")
-        void bookingAlreadyPaid_throws() {
-            BookingClientResponse paid = new BookingClientResponse(
-                    BOOKING_ID, USER_ID, RIDE_ID, AMOUNT, "CONFIRMED", false, false, true);
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(paid);
-
-            assertThatThrownBy(() -> paymentService.processPayment(paymentRequest("4242424242424242")))
-                    .isInstanceOf(BookingAlreadyPaidException.class)
-                    .hasMessageContaining("101");
-
-            verify(paymentRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("montant incorrect (15.00 vs 20.00) → BookingAmountMismatchException")
-        void bookingAmountMismatch_throws() {
-            // Booking attend 20.00, requête envoie 15.00
-            BookingClientResponse mismatch = new BookingClientResponse(
-                    BOOKING_ID, USER_ID, RIDE_ID, new BigDecimal("20.00"),
-                    "CONFIRMED", false, false, false);
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(mismatch);
-
-            InternalPaymentRequest req = new InternalPaymentRequest(
-                    BOOKING_ID, USER_ID, RIDE_ID, new BigDecimal("15.00"), "4242424242424242");
-
-            assertThatThrownBy(() -> paymentService.processPayment(req))
-                    .isInstanceOf(BookingAmountMismatchException.class)
-                    .hasMessageContaining("20.00")
-                    .hasMessageContaining("15.00");
-
-            verify(paymentRepository, never()).save(any());
         }
 
         @Test
         @DisplayName("utilisateur désactivé → UserDisabledException (booking déjà vérifié)")
         void userDisabled_throws() {
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(validBooking());
             when(userClient.getUserById(USER_ID))
                     .thenReturn(new UserClientResponse(USER_ID, "DISABLED", false));
 
             assertThatThrownBy(() -> paymentService.processPayment(paymentRequest("4242424242424242")))
                     .isInstanceOf(UserDisabledException.class);
 
-            verify(bookingClient).getBooking(BOOKING_ID);
             verify(paymentRepository, never()).save(any());
         }
 
         @Test
         @DisplayName("doublon local (statut COMPLETED déjà en base) → DuplicatePaymentException")
         void localDuplicate_throws() {
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(validBooking());
             when(userClient.getUserById(USER_ID))
                     .thenReturn(new UserClientResponse(USER_ID, "ACTIVE", true));
             when(paymentRepository.existsByBookingIdAndStatusIn(eq(BOOKING_ID), anyList()))
@@ -323,19 +235,6 @@ class PaymentServiceTest {
             verify(transactionRepository, never()).save(any());
         }
 
-        @Test
-        @DisplayName("ordre des vérifications — booking annulé vérifié AVANT user-service")
-        void cancelledBookingCheckedBeforeUser() {
-            BookingClientResponse cancelled = new BookingClientResponse(
-                    BOOKING_ID, USER_ID, RIDE_ID, AMOUNT, "CANCELLED", false, true, false);
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(cancelled);
-
-            assertThatThrownBy(() -> paymentService.processPayment(paymentRequest("4242424242424242")))
-                    .isInstanceOf(BookingCancelledException.class);
-
-            // user-service ne doit jamais être appelé si le booking échoue
-            verify(userClient, never()).getUserById(any());
-        }
     }
 
     // =========================================================================
@@ -346,17 +245,11 @@ class PaymentServiceTest {
     @DisplayName("refundByBooking")
     class RefundByBooking {
 
-        private BookingClientResponse refundableBooking() {
-            return new BookingClientResponse(
-                    BOOKING_ID, USER_ID, RIDE_ID, AMOUNT, "CONFIRMED", true, false, true);
-        }
-
         // --- Cas nominal (premier appel) ---
 
         @Test
         @DisplayName("premier appel — aucun Refund en base → crée Refund + Transaction + Payment REFUNDED, alreadyRefunded=false")
         void nominal_firstCall_createsAll() {
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(refundableBooking());
             when(paymentRepository.findTopByBookingIdOrderByIdDesc(BOOKING_ID))
                     .thenReturn(Optional.of(entity));
             // Vérification d'idempotence : aucun Refund existant
@@ -369,8 +262,9 @@ class PaymentServiceTest {
 
             assertThat(result.alreadyRefunded()).isFalse();
             assertThat(result.status()).isEqualTo("REFUNDED");
-            assertThat(result.id()).isEqualTo(1L);
+            assertThat(result.paymentId()).isEqualTo(1L);
 
+            verify(events).publish(eq("PaymentRefunded"), eq("payment.refunded.v1"), anyMap());
             // Toutes les écritures doivent avoir eu lieu
             verify(refundRepository).save(any(Refund.class));
             verify(paymentRepository).save(entity);
@@ -380,7 +274,6 @@ class PaymentServiceTest {
         @Test
         @DisplayName("premier appel sans raison → message par défaut dans la Transaction")
         void nominal_noReason_usesDefaultMessage() {
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(refundableBooking());
             when(paymentRepository.findTopByBookingIdOrderByIdDesc(BOOKING_ID))
                     .thenReturn(Optional.of(entity));
             when(refundRepository.findByPaymentId(1L)).thenReturn(Optional.empty());
@@ -402,7 +295,6 @@ class PaymentServiceTest {
         void secondCall_refundExistsInDB_returnsImmediately_noWrite() {
             Refund existingRefund = new Refund(1L, AMOUNT, "Annulé");
 
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(refundableBooking());
             when(paymentRepository.findTopByBookingIdOrderByIdDesc(BOOKING_ID))
                     .thenReturn(Optional.of(entity));
             // Refund déjà présent en base → doit court-circuiter
@@ -414,7 +306,7 @@ class PaymentServiceTest {
             // Le flag indique bien un doublon
             assertThat(result.alreadyRefunded()).isTrue();
             assertThat(result.status()).isEqualTo("REFUNDED");
-            assertThat(result.id()).isEqualTo(1L);
+            assertThat(result.paymentId()).isEqualTo(1L);
             assertThat(result.amount()).isEqualByComparingTo(AMOUNT);
 
             // GARANTIE : aucune écriture n'a eu lieu
@@ -430,7 +322,6 @@ class PaymentServiceTest {
             entity.setStatus(PaymentStatus.REFUNDED);
             Refund existingRefund = new Refund(1L, AMOUNT, "Trajet annulé");
 
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(refundableBooking());
             when(paymentRepository.findTopByBookingIdOrderByIdDesc(BOOKING_ID))
                     .thenReturn(Optional.of(entity));
             when(refundRepository.findByPaymentId(1L)).thenReturn(Optional.of(existingRefund));
@@ -452,7 +343,6 @@ class PaymentServiceTest {
             // Si save() n'est jamais appelé, les compteurs en base restent inchangés.
             Refund existingRefund = new Refund(42L, AMOUNT, "Annulé");
 
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(refundableBooking());
             when(paymentRepository.findTopByBookingIdOrderByIdDesc(BOOKING_ID))
                     .thenReturn(Optional.of(entity));
             when(refundRepository.findByPaymentId(1L)).thenReturn(Optional.of(existingRefund));
@@ -473,40 +363,25 @@ class PaymentServiceTest {
         // --- Cas d'erreur ---
 
         @Test
-        @DisplayName("booking non remboursable (refundable=false) → BookingNotRefundableException")
+        @DisplayName("paiement jamais encaissé (FAILED) → BookingNotRefundableException, aucune écriture")
         void notRefundable_throws() {
-            BookingClientResponse nonRefundable = new BookingClientResponse(
-                    BOOKING_ID, USER_ID, RIDE_ID, AMOUNT, "CONFIRMED", false, false, true);
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(nonRefundable);
+            entity.setStatus(PaymentStatus.FAILED);
+            when(paymentRepository.findTopByBookingIdOrderByIdDesc(BOOKING_ID)).thenReturn(Optional.of(entity));
+            when(refundRepository.findByPaymentId(1L)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> paymentService.refundByBooking(
                     new InternalRefundRequest(BOOKING_ID, "Annulé")))
                     .isInstanceOf(BookingNotRefundableException.class)
                     .hasMessageContaining("101");
 
-            // Aucune lecture ni écriture en base
-            verify(paymentRepository, never()).findTopByBookingIdOrderByIdDesc(any());
-            verify(refundRepository, never()).findByPaymentId(any());
+            verify(refundRepository, never()).save(any());
             verify(transactionRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("booking introuvable → BookingNotFoundException (avant toute lecture en base)")
-        void bookingNotFound_throws() {
-            when(bookingClient.getBooking(BOOKING_ID)).thenThrow(new BookingNotFoundException(BOOKING_ID));
-
-            assertThatThrownBy(() -> paymentService.refundByBooking(
-                    new InternalRefundRequest(BOOKING_ID, "Annulé")))
-                    .isInstanceOf(BookingNotFoundException.class);
-
-            verify(paymentRepository, never()).findTopByBookingIdOrderByIdDesc(any());
-            verify(refundRepository, never()).findByPaymentId(any());
+            verifyNoInteractions(events);
         }
 
         @Test
         @DisplayName("paiement introuvable en base → PaymentNotFoundException")
         void paymentNotFound_throws() {
-            when(bookingClient.getBooking(BOOKING_ID)).thenReturn(refundableBooking());
             when(paymentRepository.findTopByBookingIdOrderByIdDesc(BOOKING_ID))
                     .thenReturn(Optional.empty());
 

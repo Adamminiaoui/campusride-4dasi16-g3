@@ -38,6 +38,6 @@ public class StubVehicleController {
         FakeVehicle vehicle = VEHICLES.get(id);
         if (vehicle == null) return ResponseEntity.notFound().build();
         boolean valid = vehicle.verified() && vehicle.driverId() == driverId;
-        return ResponseEntity.ok(new VehicleValidity(valid, vehicle.seats()));
+        return ResponseEntity.ok(new VehicleValidity(valid, vehicle.seats(), "Stub", "Stub", "Gris"));
     }
 }

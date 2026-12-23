@@ -3,7 +3,6 @@ package tn.campusride.booking.client.ride;
 import jakarta.annotation.PostConstruct;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,7 +21,7 @@ import org.springframework.stereotype.Component;
  * Switch off with booking.ride.client=rest once the real client exists.
  */
 @Component
-@ConditionalOnProperty(name = "booking.ride.client", havingValue = "stub", matchIfMissing = true)
+@ConditionalOnProperty(name = "booking.ride.client", havingValue = "stub")
 public class StubRideClient implements RideClient {
 
     private static final Logger log = LoggerFactory.getLogger(StubRideClient.class);
@@ -39,7 +38,7 @@ public class StubRideClient implements RideClient {
 
     /** Puts every fake ride back to its initial state (also used by the tests). */
     public final void reset() {
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MINUTES);
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
         rides.clear();
         add(2L, 4L, "5.000", 10, 10, now.plusDays(1), "SCHEDULED");
         add(3L, 4L, "5.000", 3, 3, now.minusHours(2), "SCHEDULED");
@@ -83,5 +82,13 @@ public class StubRideClient implements RideClient {
         StubRide ride = rides.get(rideId);
         if (ride == null) throw new RideException(RideException.Reason.NOT_FOUND, "Trajet introuvable : " + rideId);
         ride.available().updateAndGet(left -> Math.min(ride.info().totalSeats(), left + seats));
+    }
+
+    @Override
+    public void complete(Long rideId, Long driverId) {
+        RideInfo info = get(rideId);
+        if (info.departureTime().isAfter(LocalDateTime.now())) {
+            throw new RideException(RideException.Reason.CONFLICT, "Le trajet n'est pas encore parti.");
+        }
     }
 }

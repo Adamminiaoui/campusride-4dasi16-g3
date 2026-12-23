@@ -11,7 +11,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import tn.campusride.ride.client.VehicleServiceException.Reason;
-import tn.campusride.ride.security.InternalKeyFilter;
+import tn.campusride.common.security.InternalKeyFilter;
 
 /**
  * Appel synchrone Ride -> Vehicle & Driver (R-S1, puis R-B1 et R-B2).

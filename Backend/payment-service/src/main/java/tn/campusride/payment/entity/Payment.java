@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -24,7 +25,7 @@ import java.time.LocalDateTime;
  * {@code payerId} restent de simples {@code Long}.
  */
 @Entity
-@Table(name = "payments", indexes = {
+@Table(name = "payments", uniqueConstraints = @UniqueConstraint(name = "uk_payments_booking", columnNames = "booking_id"), indexes = {
         @Index(name = "idx_payments_payer_id", columnList = "payer_id")
 })
 public class Payment {
@@ -127,4 +128,11 @@ public class Payment {
     public void setPaymentDate(LocalDateTime paymentDate) {
         this.paymentDate = paymentDate;
     }
+
+    /** Trajet paye, pour les rapports. Vide sur une ligne creee par le CRUD administrateur. */
+    @Column(name = "ride_id")
+    private Long rideId;
+
+    public Long getRideId() { return rideId; }
+    public void setRideId(Long rideId) { this.rideId = rideId; }
 }

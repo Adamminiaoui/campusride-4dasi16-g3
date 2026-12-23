@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tn.campusride.ride.dto.RideResponse;
 import tn.campusride.ride.dto.SeatsRequest;
 import tn.campusride.ride.dto.StatusRequest;
+import tn.campusride.ride.events.RideEvents;
 import tn.campusride.ride.entity.Ride;
 import tn.campusride.ride.entity.RideStatus;
 import tn.campusride.ride.exception.CrudException;
@@ -23,7 +24,11 @@ import tn.campusride.ride.repository.RideRepository;
 public class RideCommandService {
     private final RideRepository rides;
 
-    public RideCommandService(RideRepository rides) { this.rides = rides; }
+    private final RideEvents events;
+    public RideCommandService(RideRepository rides, RideEvents events) {
+        this.rides = rides;
+        this.events = events;
+    }
 
     /** delta < 0 : reserver |delta| places ; delta > 0 : liberer delta places. */
     public RideResponse changeSeats(Long id, SeatsRequest request) {
@@ -72,7 +77,11 @@ public class RideCommandService {
         }
         // Une seule requete UPDATE conditionnelle (conducteur, statut non cloture, heure de depart pour COMPLETED) :
         // deux demandes simultanees ne peuvent pas appliquer deux statuts differents.
-        if (rides.closeRide(id, request.driverId(), target, LocalDateTime.now()) == 1) return read(id);
+        if (rides.closeRide(id, request.driverId(), target, LocalDateTime.now()) == 1) {
+            RideResponse closed = read(id);
+            events.closed(closed);   // meme transaction : une demande rejouee ne republie rien
+            return closed;
+        }
 
         // Rien n'a change : on relit pour expliquer pourquoi.
         Ride ride = rides.findById(id).orElseThrow(() -> notFound(id));

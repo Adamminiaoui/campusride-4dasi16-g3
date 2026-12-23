@@ -14,4 +14,7 @@ public interface RideClient {
 
     /** Gives seats back (failed payment, cancellation). */
     void releaseSeats(Long rideId, int seats);
+
+    /** B-S2 : PUT /internal/rides/{id}/status, COMPLETED. @throws RideException CONFLICT si le trajet n'est pas parti */
+    void complete(Long rideId, Long driverId);
 }

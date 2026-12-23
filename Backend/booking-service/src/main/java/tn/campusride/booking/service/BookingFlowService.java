@@ -56,9 +56,11 @@ public class BookingFlowService {
     private final RideClient rides;
     private final PaymentClient payments;
     private final TransactionTemplate tx;
+    private final BookingLifecycle lifecycle;
 
     public BookingFlowService(BookingRepository bookings, BookingStatusHistoryRepository histories,
-                              RideClient rides, PaymentClient payments, TransactionTemplate tx) {
+                              RideClient rides, PaymentClient payments, TransactionTemplate tx, BookingLifecycle lifecycle) {
+        this.lifecycle = lifecycle;
         this.bookings = bookings;
         this.histories = histories;
         this.rides = rides;
@@ -99,7 +101,11 @@ public class BookingFlowService {
             throw ex;
         }
 
-        Booking confirmed = changeStatus(bookingId, BookingStatus.CONFIRMED, passengerId);
+        Booking confirmed = lifecycle.confirm(bookingId, passengerId);
+        if (confirmed.getStatus() != BookingStatus.CONFIRMED) {
+            // Trajet annule pendant le paiement : le lifecycle a deja demande le remboursement.
+            throw new CrudException(HttpStatus.CONFLICT, "Le trajet vient d'etre annule. Le remboursement est en cours.");
+        }
         log.info("Booking {} CONFIRMED: payment {}", bookingId, payment.id());
         return new BookingCreatedResponse(BookingResponse.from(confirmed),
                 new BookingCreatedResponse.PaymentSummary(payment.id(), payment.status(), payment.cardLast4()));
@@ -109,7 +115,7 @@ public class BookingFlowService {
         if (ride.status() != null && CLOSED_RIDE.contains(ride.status())) {
             throw new CrudException(HttpStatus.CONFLICT, "Ce trajet n'accepte plus de reservation (" + ride.status() + ").");
         }
-        if (ride.departureTime() != null && !ride.departureTime().isAfter(now())) {
+        if (ride.departureTime() != null && !ride.departureTime().isAfter(LocalDateTime.now())) {
             throw new CrudException(HttpStatus.CONFLICT, "Ce trajet est deja parti.");
         }
         if (ride.driverId().equals(passengerId)) {
@@ -127,6 +133,7 @@ public class BookingFlowService {
             booking.setTotalPrice(amount);
             booking.setStatus(BookingStatus.PENDING);
             booking.setCreatedAt(now());
+            booking.setDepartureTime(ride.departureTime());
             bookings.save(booking);
             addHistory(booking, null, BookingStatus.PENDING, passengerId);
             return booking.getId();

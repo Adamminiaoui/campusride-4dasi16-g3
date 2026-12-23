@@ -58,6 +58,10 @@ public class Ride {
     @OneToOne(mappedBy = "ride", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private RidePreference preference;
 
+    /** Vrai quand RideDepartingSoon a ete publie : l'evenement part une seule fois. */
+    @Column(name = "departure_announced", nullable = false)
+    private boolean departureAnnounced;
+
     // ---- Comportement metier (figure 12) ----
 
     /** Decremente les places ; la version concurrente sure est RideRepository.reserveSeats. */

@@ -1,5 +1,6 @@
 package tn.campusride.payment.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -28,6 +29,7 @@ import java.util.List;
  * Injection par constructeur (sans Lombok).
  */
 @RestController
+@PreAuthorize("hasRole('ADMIN')")
 @RequestMapping("/api/refunds")
 @Tag(name = "Refunds", description = "Gestion des remboursements (CRUD)")
 public class RefundController {

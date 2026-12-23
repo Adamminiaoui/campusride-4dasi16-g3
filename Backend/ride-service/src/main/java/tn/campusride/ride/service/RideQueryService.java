@@ -64,4 +64,17 @@ public class RideQueryService {
     private static CrudException badRequest(String message) {
         return new CrudException(HttpStatus.BAD_REQUEST, message);
     }
+
+    public List<RideResponse> getDriverRides(Long driverId) {
+        return rides.findByDriverIdOrderByDepartureTimeDesc(driverId).stream().map(RideResponse::from).toList();
+    }
+
+    public record Stats(Long driverId, long active, long completed, long cancelled) {}
+
+    public Stats getStats(Long driverId) {
+        return new Stats(driverId, rides.countByDriverIdAndStatus(driverId, RideStatus.PUBLISHED)
+                + rides.countByDriverIdAndStatus(driverId, RideStatus.FULL),
+                rides.countByDriverIdAndStatus(driverId, RideStatus.COMPLETED),
+                rides.countByDriverIdAndStatus(driverId, RideStatus.CANCELLED));
+    }
 }

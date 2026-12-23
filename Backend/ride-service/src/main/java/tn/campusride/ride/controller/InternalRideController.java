@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tn.campusride.ride.dto.RideResponse;
-import tn.campusride.ride.security.InternalKeyFilter;
+import tn.campusride.common.security.InternalKeyFilter;
 import tn.campusride.ride.dto.SeatsRequest;
 import tn.campusride.ride.dto.StatusRequest;
 import tn.campusride.ride.service.RideCommandService;
@@ -102,4 +102,8 @@ public class InternalRideController {
                                         @RequestParam(value = "vehicleId", required = false) Long vehicleId) {
         return service.getActiveRides(driverId, vehicleId);
     }
+
+    @Operation(summary = "Nombre de trajets actifs, termines et annules d'un conducteur")
+    @GetMapping("/stats")
+    public RideQueryService.Stats stats(@RequestParam("driverId") Long driverId) { return service.getStats(driverId); }
 }

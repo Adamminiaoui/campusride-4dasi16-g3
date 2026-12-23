@@ -12,6 +12,7 @@ import tn.campusride.ride.client.VehicleServiceException;
 import tn.campusride.ride.client.VehicleValidity;
 import tn.campusride.ride.dto.CreateRideRequest;
 import tn.campusride.ride.dto.RideResponse;
+import tn.campusride.ride.events.RideEvents;
 import tn.campusride.ride.entity.City;
 import tn.campusride.ride.entity.Ride;
 import tn.campusride.ride.entity.RidePreference;
@@ -36,15 +37,17 @@ public class RidePublicationService {
     private final VehicleClient vehicles;
     private final TransactionTemplate transaction;
     private final Duration minGap;
+    private final RideEvents events;
 
     public RidePublicationService(RideRepository rides, CityRepository cities, VehicleClient vehicles,
-                                  TransactionTemplate transaction,
+                                  TransactionTemplate transaction, RideEvents events,
                                   @Value("${campusride.ride.min-gap-between-rides:3h}") Duration minGap) {
         this.rides = rides;
         this.cities = cities;
         this.vehicles = vehicles;
         this.transaction = transaction;
         this.minGap = minGap;
+        this.events = events;
     }
 
     public RideResponse publish(AuthenticatedUser driver, CreateRideRequest request) {
@@ -86,7 +89,9 @@ public class RidePublicationService {
             ride.setAvailableSeats(request.totalSeats());   // au depart, toutes les places sont libres
             ride.setStatus(RideStatus.PUBLISHED);
             ride.setPreference(preferences(request.preferences()));
-            return RideResponse.from(rides.save(ride));
+            RideResponse published = RideResponse.from(rides.save(ride));
+            events.published(published);   // R-A1
+            return published;
         });
     }
 

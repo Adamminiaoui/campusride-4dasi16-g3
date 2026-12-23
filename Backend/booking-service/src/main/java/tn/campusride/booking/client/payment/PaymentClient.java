@@ -50,6 +50,8 @@ public class PaymentClient {
             reply = exchange(http.post().uri("/internal/payments")
                     .contentType(MediaType.APPLICATION_JSON).body(command), PaymentInfo.class);
         } catch (RestClientException ex) {
+            // Connexion refusee : la demande n'est jamais partie, donc rien n'a pu etre debite.
+            if (neverSent(ex)) throw unavailable(ex);
             log.warn("Payment did not answer for booking {}: {}", command.bookingId(), ex.getMessage());
             return checkAfterFailure(command.bookingId());
         } catch (IllegalStateException ex) {
@@ -114,6 +116,13 @@ public class PaymentClient {
         if (reply.status() == 404) return Optional.empty();
         if (reply.status() == 200 && reply.body() != null) return Optional.of(reply.body());
         throw contractError("unexpected lookup status " + reply.status(), bookingId);
+    }
+
+    private static boolean neverSent(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.net.ConnectException || cause instanceof java.net.http.HttpConnectTimeoutException) return true;
+        }
+        return false;
     }
 
     private PaymentInfo checkAfterFailure(Long bookingId) {

@@ -8,7 +8,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
@@ -19,6 +21,10 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -44,20 +50,21 @@ import tn.campusride.common.error.CommonExceptionHandler;
         "org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterAutoConfiguration",
         "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration",
         "org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration"})
-@EnableWebSecurity
-@EnableMethodSecurity
 public class SecurityAutoConfiguration {
-
-    @Bean
-    CommonExceptionHandler commonExceptionHandler() { return new CommonExceptionHandler(); }
 
     @Bean
     @ConditionalOnMissingBean
     JwtDecoder jwtDecoder(@Value("${campusride.security.jwk-set-uri:${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/campusride/protocol/openid-connect/certs}}") String jwkSetUri,
                           @Value("${campusride.security.issuer:${KEYCLOAK_ISSUER:http://localhost:8180/realms/campusride}}") String issuer) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer), expirationRequired()));
         return decoder;
+    }
+
+    /** Un jeton sans date d'expiration serait valable pour toujours : refuse. */
+    public static OAuth2TokenValidator<Jwt> expirationRequired() {
+        return jwt -> jwt.getExpiresAt() != null ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "exp absent", null));
     }
 
     @Bean
@@ -76,6 +83,16 @@ public class SecurityAutoConfiguration {
             return roles.stream().<GrantedAuthority>map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
         };
     }
+
+    /** Partie web : absente quand un test demarre l'application sans serveur. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @EnableWebSecurity
+    @EnableMethodSecurity
+    static class Web {
+
+    @Bean
+    CommonExceptionHandler commonExceptionHandler() { return new CommonExceptionHandler(); }
 
     /** /internal/** est autorise ici car deja filtre par la cle interne ; la Gateway ne le route jamais. */
     @Bean
@@ -129,4 +146,5 @@ public class SecurityAutoConfiguration {
         registration.setOrder(Integer.MIN_VALUE);
         return registration;
     }
+}
 }

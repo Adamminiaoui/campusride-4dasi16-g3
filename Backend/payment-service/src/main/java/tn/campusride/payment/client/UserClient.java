@@ -2,7 +2,7 @@ package tn.campusride.payment.client;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -18,7 +18,7 @@ public class UserClient {
 
     private final RestClient restClient;
 
-    public UserClient(@Qualifier("loadBalancedRestClientBuilder") RestClient.Builder loadBalancedRestClientBuilder) {
+    public UserClient(@LoadBalanced RestClient.Builder loadBalancedRestClientBuilder) {
         this.restClient = loadBalancedRestClientBuilder
                 .baseUrl("http://user-service")
                 .build();
@@ -44,6 +44,10 @@ public class UserClient {
             return response;
         } catch (HttpClientErrorException.NotFound ex) {
             throw new UserNotFoundException(userId);
+        } catch (org.springframework.web.client.RestClientException | IllegalStateException ex) {
+            // Arrete, trop lent ou absent d'Eureka : 503, rien n'est debite.
+            log.warn("user-service indisponible : {}", ex.getMessage());
+            throw tn.campusride.common.error.RemoteException.unavailable("user-service", ex);
         }
     }
 }

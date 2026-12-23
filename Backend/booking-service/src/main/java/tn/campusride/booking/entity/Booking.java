@@ -41,4 +41,20 @@ public class Booking {
     public void setStatus(BookingStatus status) { this.status = status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    /** Depart du trajet au moment de la reservation (heure locale). */
+    private LocalDateTime departureTime;
+    /** PAID ou REFUNDED, mis a jour par les evenements de Payment. */
+    @Column(length = 20)
+    private String paymentStatus;
+    /** Vrai apres RideDepartingSoon : l'annulation par le passager est fermee. */
+    @Column(nullable = false)
+    private boolean departureLocked;
+
+    public LocalDateTime getDepartureTime() { return departureTime; }
+    public void setDepartureTime(LocalDateTime departureTime) { this.departureTime = departureTime; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+    public boolean isDepartureLocked() { return departureLocked; }
+    public void setDepartureLocked(boolean departureLocked) { this.departureLocked = departureLocked; }
 }
