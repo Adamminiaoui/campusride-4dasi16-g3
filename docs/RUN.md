@@ -32,6 +32,22 @@ Ouvrir plusieurs fois http://localhost:8089/api/reviews/hello : 8086 et 8087 alt
 
 Dans `.env` : `COMPOSE_PROFILES=` (vide), `EUREKA_PEERED=false`, `EUREKA_URLS=http://eureka-1:8761/eureka/`. Une seule copie de chaque service démarre. **Non vérifié** dans cette configuration.
 
+## Lancer avec les images de Docker Hub (sans compiler)
+
+Les dix images sont publiques : https://hub.docker.com/u/adamminiaoui (`campusride-*`, étiquettes `1.0.0` et `latest`).
+
+```powershell
+git clone https://github.com/Adamminiaoui/campusride-4dasi16-g3.git
+cd campusride-4dasi16-g3
+powershell -ExecutionPolicy Bypass -File .\scripts\init-env.ps1
+cd Backend
+(Get-Content .env) -replace '^DOCKERHUB_USER=.*','DOCKERHUB_USER=adamminiaoui' | Set-Content .env
+docker compose pull
+docker compose up -d
+```
+
+Après une modification du code, il faut reconstruire : `docker compose up -d --build`.
+
 ## Publier les images sur Docker Hub
 
 Après `docker login`, depuis la racine :
@@ -40,7 +56,7 @@ Après `docker login`, depuis la racine :
 .\scripts\push-images.ps1 -User <utilisateur-dockerhub>
 ```
 
-Pour utiliser ces images ailleurs : mettre `DOCKERHUB_USER` dans `.env`, puis `docker compose pull` et `docker compose up -d`.
+
 
 ## En cas de problème
 

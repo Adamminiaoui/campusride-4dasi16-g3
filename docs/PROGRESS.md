@@ -5,10 +5,10 @@ Services réunis, 46 scénarios écrits, RabbitMQ, Keycloak, Gateway, Swagger un
 
 ## Reste à faire par l'équipe
 1. Relire [CONTRACTS_CHANGES.md](CONTRACTS_CHANGES.md) : chaque membre confirme les changements de son service.
-2. Publier les images sur Docker Hub ([RUN.md](RUN.md)) : il faut le compte d'un membre.
+2. Essayer le lancement depuis Docker Hub sur un autre PC ([RUN.md](RUN.md)).
 3. Poser le tag `v2.0` sur la version rendue, puis remplir Blackboard.
 
 ## Non vérifié
-- Publication sur Docker Hub.
+- Lancement sur une autre machine avec les images de Docker Hub.
 - Configuration réduite (une seule copie de chaque service).
 - Lancement sur une autre machine que celle du développement.
