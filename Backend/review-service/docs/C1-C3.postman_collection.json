@@ -1,0 +1,233 @@
+{
+  "info": {
+    "name": "CampusRide · C1 à C3 · Observations HTTP",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Exécuter manuellement par étapes avec le guide AWD. Producteurs et consommateurs AMQP séparés. Ne jamais cibler review_db. Les écritures sont bloquées par défaut."
+  },
+  "variable": [
+    {
+      "key": "reviewUrl",
+      "value": "http://127.0.0.1:8086"
+    },
+    {
+      "key": "rideId",
+      "value": ""
+    },
+    {
+      "key": "targetId",
+      "value": ""
+    },
+    {
+      "key": "allowIsolatedWrites",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "C1 · Consulter les avis avant l’invitation",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/reviews/user/{{targetId}}",
+        "description": "Vérifier la paire en SQL et les messages avec RabbitInvitationIntegrationTest. Cette lecture ne prouve pas la livraison.",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const url = pm.variables.get('reviewUrl');",
+              "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):[0-9]{1,5}$/.test(url)) pm.execution.skipRequest();",
+              "if (!/^[1-9][0-9]*$/.test(pm.variables.get('targetId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Liste', () => pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C2 · Réputation avant mutation",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/reviews/reputation/{{targetId}}",
+        "description": "Exécuter une mutation A1 entre ces deux lectures sur une base jetable. Contrôler la version dans review_reputation_outbox.",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const url = pm.variables.get('reviewUrl');",
+              "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):[0-9]{1,5}$/.test(url)) pm.execution.skipRequest();",
+              "if (!/^[1-9][0-9]*$/.test(pm.variables.get('targetId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Réputation', () => { const r = pm.response.json(); pm.expect(String(r.userId)).to.eql(String(pm.variables.get('targetId'))); pm.expect(r.reviewCount).to.be.at.least(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C2 · Réputation après mutation",
+      "request": {
+        "method": "GET",
+        "url": "{{reviewUrl}}/api/reviews/reputation/{{targetId}}",
+        "description": "Exécuter une mutation A1 entre ces deux lectures sur une base jetable. Contrôler la version dans review_reputation_outbox.",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const url = pm.variables.get('reviewUrl');",
+              "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):[0-9]{1,5}$/.test(url)) pm.execution.skipRequest();",
+              "if (!/^[1-9][0-9]*$/.test(pm.variables.get('targetId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Réputation', () => { const r = pm.response.json(); pm.expect(String(r.userId)).to.eql(String(pm.variables.get('targetId'))); pm.expect(r.reviewCount).to.be.at.least(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C3 · Désactivation appliquée",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "description": "Compte bloqué, JWT valide, paire autorisée par Booking. Contrôler le statut en SQL pour distinguer les causes de 403. Une mauvaise préparation peut créer un avis.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"targetUserId\":{{targetId}},\"rating\":4,\"comment\":\"Validation isolée AWD\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const url = pm.variables.get('reviewUrl');",
+              "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):[0-9]{1,5}$/.test(url)) pm.execution.skipRequest();",
+              "if (!pm.variables.get('reviewJwt')) pm.execution.skipRequest();",
+              "if (!/^[1-9][0-9]*$/.test(pm.variables.get('targetId'))) pm.execution.skipRequest();",
+              "if (pm.variables.get('allowIsolatedWrites') !== 'yes' || !/^[1-9][0-9]*$/.test(pm.variables.get('rideId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C3 · Réactivation appliquée",
+      "request": {
+        "method": "POST",
+        "url": "{{reviewUrl}}/api/reviews",
+        "description": "Même JWT, même paire sans doublon et compte réactivé. Uniquement sur données jetables.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{reviewJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rideId\":{{rideId}},\"targetUserId\":{{targetId}},\"rating\":4,\"comment\":\"Validation isolée AWD\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const url = pm.variables.get('reviewUrl');",
+              "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):[0-9]{1,5}$/.test(url)) pm.execution.skipRequest();",
+              "if (!pm.variables.get('reviewJwt')) pm.execution.skipRequest();",
+              "if (!/^[1-9][0-9]*$/.test(pm.variables.get('targetId'))) pm.execution.skipRequest();",
+              "if (pm.variables.get('allowIsolatedWrites') !== 'yes' || !/^[1-9][0-9]*$/.test(pm.variables.get('rideId'))) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
