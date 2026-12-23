@@ -8,8 +8,12 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import tn.campusride.booking.client.payment.PaymentException;
+import tn.campusride.booking.client.ride.RideException;
 
 @Profile("crud")
 @RestControllerAdvice(basePackages = "tn.campusride.booking.controller")
@@ -18,6 +22,16 @@ public class CrudExceptionHandler {
 
     @ExceptionHandler(CrudException.class)
     ResponseEntity<ApiError> handleCrud(CrudException exception) {
+        return error(exception.getStatus(), exception.getMessage());
+    }
+
+    @ExceptionHandler(PaymentException.class)
+    ResponseEntity<ApiError> handlePayment(PaymentException exception) {
+        return error(exception.getStatus(), exception.getMessage());
+    }
+
+    @ExceptionHandler(RideException.class)
+    ResponseEntity<ApiError> handleRide(RideException exception) {
         return error(exception.getStatus(), exception.getMessage());
     }
 
@@ -31,6 +45,29 @@ public class CrudExceptionHandler {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiError> handleInvalidInput(Exception exception) {
         return error(HttpStatus.BAD_REQUEST, "Requete invalide. Verifiez les nombres, les dates et le statut (PENDING, CONFIRMED, CANCELLED, COMPLETED).");
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException exception) {
+        return error(HttpStatus.BAD_REQUEST, "Parametre obligatoire manquant : " + exception.getParameterName());
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<ApiError> handleParameterValidation(HandlerMethodValidationException exception) {
+        String message = exception.getParameterValidationResults().stream()
+            .flatMap(r -> r.getResolvableErrors().stream()
+                .map(e -> parameterName(r.getMethodParameter()) + " : " + e.getDefaultMessage()))
+            .sorted().collect(Collectors.joining(" ; "));
+        return error(HttpStatus.BAD_REQUEST, message);
+    }
+
+    /** Uses the @RequestParam/@PathVariable name: Java parameter names are not kept in the bytecode. */
+    private static String parameterName(org.springframework.core.MethodParameter parameter) {
+        RequestParam requestParam = parameter.getParameterAnnotation(RequestParam.class);
+        if (requestParam != null && !requestParam.value().isBlank()) return requestParam.value();
+        PathVariable pathVariable = parameter.getParameterAnnotation(PathVariable.class);
+        if (pathVariable != null && !pathVariable.value().isBlank()) return pathVariable.value();
+        return parameter.getParameterName() != null ? parameter.getParameterName() : "parametre";
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

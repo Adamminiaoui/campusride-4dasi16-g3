@@ -22,7 +22,7 @@ const path = require("node:path");
   try {
     await Promise.all([
       page.waitForResponse((r) => new URL(r.url()).pathname === "/dev/bookings"),
-      page.goto("http://localhost:8084/crud")
+      page.goto("http://localhost:8094/crud")
     ]);
     await page.waitForFunction(() => !document.querySelector("#refresh").disabled);
     for (const [id, value] of Object.entries({ rideId: "501", driverId: "502", passengerId: "503", seats: "2", totalPrice: "18.50", changedBy: "503" })) {
@@ -64,7 +64,7 @@ const path = require("node:path");
     assert.deepEqual(errors, []);
     console.log("PASS: Booking create/read/update/delete, automatic history, history create/read/update/delete, desktop/mobile layout, no browser errors.");
   } finally {
-    if (bookingId) await fetch(`http://localhost:8084/dev/bookings/${bookingId}`, { method: "DELETE" }).catch(() => {});
+    if (bookingId) await fetch(`http://localhost:8094/dev/bookings/${bookingId}`, { method: "DELETE" }).catch(() => {});
     await browser.close();
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });
