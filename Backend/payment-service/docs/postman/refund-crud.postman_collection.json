@@ -1,0 +1,344 @@
+{
+  "info": {
+    "name": "CampusRide — payment-service — Refund CRUD",
+    "_postman_id": "campusride-payment-refund-crud-v1",
+    "description": "Collection Postman pour le CRUD Remboursements du payment-service CampusRide.\n\nTEMPORAIRE — EXERCICE : ces endpoints ne sont pas sécurisés et ne font pas partie du contrat d'API officiel.\n\nVariables : baseUrl (http://localhost:8085), refundId (défini automatiquement après le POST).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8085",
+      "type": "string"
+    },
+    {
+      "key": "refundId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "a) POST - Créer un remboursement (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Header Location présent', function () {",
+              "    pm.response.to.have.header('Location');",
+              "});",
+              "pm.test('Réponse contient un id', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.id).to.be.a('number');",
+              "    // Enregistre l'id pour les requêtes suivantes",
+              "    pm.collectionVariables.set('refundId', json.id);",
+              "});",
+              "pm.test('refundedAt en ISO 8601', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.refundedAt).to.match(/^\\d{4}-\\d{2}-\\d{2}T/);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paymentId\": 1,\n  \"amount\": 25.50,\n  \"reason\": \"Trajet annulé\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds"]
+        }
+      }
+    },
+    {
+      "name": "b1) GET - Lister tous les remboursements (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Réponse est un tableau', function () {",
+              "    pm.expect(pm.response.json()).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds"]
+        }
+      }
+    },
+    {
+      "name": "b2) GET - Obtenir par id (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('id correspond', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('refundId'));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds/{{refundId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds", "{{refundId}}"]
+        }
+      }
+    },
+    {
+      "name": "c) PUT - Mettre à jour (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Montant mis à jour à 20.00', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.amount).to.eql(20.0);",
+              "});",
+              "pm.test('Raison mise à jour', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.reason).to.eql('Montant corrigé');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paymentId\": 1,\n  \"amount\": 20.00,\n  \"reason\": \"Montant corrigé\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds/{{refundId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds", "{{refundId}}"]
+        }
+      }
+    },
+    {
+      "name": "d) POST - Doublon paymentId (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 409 Conflict', function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test('Message de doublon présent', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.status).to.eql(409);",
+              "    pm.expect(json.message).to.include('remboursement');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paymentId\": 1,\n  \"amount\": 25.50,\n  \"reason\": \"Tentative de doublon\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds"]
+        }
+      }
+    },
+    {
+      "name": "e) POST - Montant négatif (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 400 Bad Request', function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test('Format erreur valide', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.status).to.eql(400);",
+              "    pm.expect(json.message).to.exist;",
+              "    pm.expect(json.timestamp).to.exist;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paymentId\": 2,\n  \"amount\": -5\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds"]
+        }
+      }
+    },
+    {
+      "name": "f1) GET - ID non numérique /abc (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 400 Bad Request', function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test('Message indique paramètre invalide', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.status).to.eql(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds/abc",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds", "abc"]
+        }
+      }
+    },
+    {
+      "name": "f2) GET - ID inexistant /9999 (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 404 Not Found', function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test('Message contient 9999', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.status).to.eql(404);",
+              "    pm.expect(json.message).to.include('9999');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds/9999",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds", "9999"]
+        }
+      }
+    },
+    {
+      "name": "g1) DELETE - Supprimer (204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 204 No Content', function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds/{{refundId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds", "{{refundId}}"]
+        }
+      }
+    },
+    {
+      "name": "g2) GET après suppression (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Statut 404 après suppression', function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/refunds/{{refundId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "refunds", "{{refundId}}"]
+        }
+      }
+    }
+  ]
+}

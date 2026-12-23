@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusRide — Administration Payment Service</title>
+    <link rel="stylesheet" href="/payment-ui/styles.css">
+</head>
+<body>
+    <!-- Conteneur global : Sidebar fixe + Contenu principal -->
+    <div class="app-layout">
+        <!-- Menu latéral fixe -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <span class="brand-icon" aria-hidden="true">&#128179;</span>
+                <div>
+                    <h1>CampusRide</h1>
+                    <p>Payment Service</p>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Navigation principale">
+                <button class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">&#128202;</span>
+                    <span>Dashboard</span>
+                </button>
+                <button class="nav-item" data-page="payments">
+                    <span class="nav-icon">&#128176;</span>
+                    <span>Payments</span>
+                </button>
+                <button class="nav-item" data-page="refunds">
+                    <span class="nav-icon">&#8617;&#65039;</span>
+                    <span>Refunds</span>
+                </button>
+                <button class="nav-item" data-page="transactions">
+                    <span class="nav-icon">&#128220;</span>
+                    <span>Transactions</span>
+                </button>
+                <button class="nav-item" data-page="processed-events">
+                    <span class="nav-icon">&#9889;</span>
+                    <span>Processed Events</span>
+                </button>
+                <button class="nav-item" data-page="summary">
+                    <span class="nav-icon">&#128200;</span>
+                    <span>Summary</span>
+                </button>
+                <button class="nav-item" data-page="booking-search">
+                    <span class="nav-icon">&#128269;</span>
+                    <span>Booking Search</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <span class="api-badge">API : via Gateway</span>
+            </div>
+        </aside>
+
+        <!-- Zone principale -->
+        <div class="main-wrapper">
+            <!-- Header supérieur -->
+            <header class="top-header">
+                <div class="header-left">
+                    <button class="menu-toggle" id="menuToggle" aria-label="Ouvrir le menu">&#9776;</button>
+                    <h2 id="pageTitle">Dashboard</h2>
+                </div>
+                <div class="header-right">
+                    <span class="status-pill" id="apiStatus">Prêt</span>
+                    <button class="btn btn-secondary" id="refreshAllBtn">&#8635; Actualiser tout</button>
+                </div>
+            </header>
+
+            <!-- Zone de notifications (Toasts) -->
+            <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+            <!-- Contenu des pages -->
+            <main class="content">
+                <!-- ==================== PAGE DASHBOARD ==================== -->
+                <section class="page active" id="page-dashboard">
+                    <div class="stats-grid">
+                        <article class="stat-card">
+                            <div class="stat-icon blue">&#128176;</div>
+                            <div class="stat-info">
+                                <span class="stat-label">Nombre de paiements</span>
+                                <strong class="stat-value" id="statPaymentCount">0</strong>
+                            </div>
+                        </article>
+                        <article class="stat-card">
+                            <div class="stat-icon indigo">&#8617;&#65039;</div>
+                            <div class="stat-info">
+                                <span class="stat-label">Nombre de remboursements</span>
+                                <strong class="stat-value" id="statRefundCount">0</strong>
+                            </div>
+                        </article>
+                        <article class="stat-card">
+                            <div class="stat-icon green">&#128181;</div>
+                            <div class="stat-info">
+                                <span class="stat-label">Montant payé</span>
+                                <strong class="stat-value" id="statTotalPaid">0.00 TND</strong>
+                            </div>
+                        </article>
+                        <article class="stat-card">
+                            <div class="stat-icon amber">&#128184;</div>
+                            <div class="stat-info">
+                                <span class="stat-label">Montant remboursé</span>
+                                <strong class="stat-value" id="statTotalRefunded">0.00 TND</strong>
+                            </div>
+                        </article>
+                        <article class="stat-card highlight">
+                            <div class="stat-icon dark-blue">&#9878;&#65039;</div>
+                            <div class="stat-info">
+                                <span class="stat-label">Net</span>
+                                <strong class="stat-value" id="statNetAmount">0.00 TND</strong>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Derniers paiements enregistrés</h3>
+                            <button class="btn btn-secondary btn-sm" id="dashRefreshBtn">&#8635; Actualiser</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>BookingId</th>
+                                        <th>PayerId</th>
+                                        <th>Amount</th>
+                                        <th>Status</th>
+                                        <th>PaymentDate</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashRecentPaymentsBody">
+                                    <tr><td colspan="6" class="empty-cell">Aucune donnée chargée.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== PAGE PAYMENTS ==================== -->
+                <section class="page" id="page-payments">
+                    <div class="card hidden" id="paymentFormCard">
+                        <div class="card-header">
+                            <h3 id="paymentFormTitle">Ajouter un paiement</h3>
+                        </div>
+                        <form id="paymentForm" novalidate>
+                            <input type="hidden" id="paymentId">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="payBookingId">BookingId *</label>
+                                    <input type="number" id="payBookingId" min="1" required placeholder="Ex : 101">
+                                </div>
+                                <div class="form-group">
+                                    <label for="payPayerId">PayerId *</label>
+                                    <input type="number" id="payPayerId" min="1" required placeholder="Ex : 2">
+                                </div>
+                                <div class="form-group">
+                                    <label for="payAmount">Amount *</label>
+                                    <input type="number" id="payAmount" step="0.01" min="0.01" required placeholder="Ex : 15.00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="payCardLast4">CardLast4</label>
+                                    <input type="text" id="payCardLast4" maxlength="4" minlength="4" placeholder="Ex : 4242">
+                                </div>
+                                <div class="form-group">
+                                    <label for="payStatus">Status *</label>
+                                    <select id="payStatus" required>
+                                        <option value="PENDING">PENDING</option>
+                                        <option value="COMPLETED">COMPLETED</option>
+                                        <option value="SUCCESS">SUCCESS</option>
+                                        <option value="FAILED">FAILED</option>
+                                        <option value="REFUNDED">REFUNDED</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary">&#128190; Enregistrer</button>
+                                <button type="button" class="btn btn-secondary" id="cancelPaymentBtn">Annuler</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Liste des paiements</h3>
+                            <div class="toolbar">
+                                <button class="btn btn-primary" id="addPaymentBtn">+ Ajouter</button>
+                                <button class="btn btn-secondary" id="refreshPaymentsBtn">&#8635; Actualiser</button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>BookingId</th>
+                                        <th>PayerId</th>
+                                        <th>Amount</th>
+                                        <th>CardLast4</th>
+                                        <th>Status</th>
+                                        <th>PaymentDate</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="paymentsTableBody">
+                                    <tr><td colspan="8" class="empty-cell">Chargement...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== PAGE REFUNDS ==================== -->
+                <section class="page" id="page-refunds">
+                    <div class="card hidden" id="refundFormCard">
+                        <div class="card-header">
+                            <h3 id="refundFormTitle">Ajouter un remboursement</h3>
+                        </div>
+                        <form id="refundForm" novalidate>
+                            <input type="hidden" id="refundId">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="refPaymentId">PaymentId *</label>
+                                    <input type="number" id="refPaymentId" min="1" required placeholder="Ex : 1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="refAmount">Amount *</label>
+                                    <input type="number" id="refAmount" step="0.01" min="0.01" required placeholder="Ex : 15.00">
+                                </div>
+                                <div class="form-group full-width">
+                                    <label for="refReason">Reason</label>
+                                    <input type="text" id="refReason" maxlength="255" placeholder="Ex : Trajet annulé">
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary">&#128190; Enregistrer</button>
+                                <button type="button" class="btn btn-secondary" id="cancelRefundBtn">Annuler</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Liste des remboursements</h3>
+                            <div class="toolbar">
+                                <button class="btn btn-primary" id="addRefundBtn">+ Ajouter</button>
+                                <button class="btn btn-secondary" id="refreshRefundsBtn">&#8635; Actualiser</button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>PaymentId</th>
+                                        <th>Amount</th>
+                                        <th>Reason</th>
+                                        <th>RefundDate</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="refundsTableBody">
+                                    <tr><td colspan="6" class="empty-cell">Chargement...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== PAGE TRANSACTIONS ==================== -->
+                <section class="page" id="page-transactions">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Journal des transactions (Lecture seule)</h3>
+                            <button class="btn btn-secondary" id="refreshTransactionsBtn">&#8635; Actualiser</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>PaymentId</th>
+                                        <th>Type</th>
+                                        <th>Amount</th>
+                                        <th>Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="transactionsTableBody">
+                                    <tr><td colspan="5" class="empty-cell">Chargement...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== PAGE PROCESSED EVENTS ==================== -->
+                <section class="page" id="page-processed-events">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Événements RabbitMQ traités (Lecture seule)</h3>
+                        </div>
+                        <div class="info-banner">
+                            &#8505;&#65039; La table <code>processed_events</code> est réservée à l'idempotence interne RabbitMQ : aucun endpoint REST n'est exposé par le backend pour le moment.
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>EventId</th>
+                                        <th>Type</th>
+                                        <th>ProcessedAt</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="processedEventsTableBody">
+                                    <tr><td colspan="3" class="empty-cell">Aucun endpoint REST exposé pour cette table interne.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== PAGE SUMMARY ==================== -->
+                <section class="page" id="page-summary">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Résumé financier utilisateur (GET /api/payments/summary)</h3>
+                        </div>
+                        <form id="summaryForm" class="search-bar" novalidate>
+                            <div class="form-group">
+                                <label for="summaryUserId">userId *</label>
+                                <input type="number" id="summaryUserId" min="1" required placeholder="Ex : 2">
+                            </div>
+                            <button type="submit" class="btn btn-primary">&#128269; Rechercher</button>
+                        </form>
+
+                        <div class="result-grid hidden" id="summaryResult">
+                            <div class="result-item">
+                                <span>userId</span>
+                                <strong id="sumUserId">-</strong>
+                            </div>
+                            <div class="result-item">
+                                <span>totalSpent</span>
+                                <strong id="sumTotalSpent">-</strong>
+                            </div>
+                            <div class="result-item">
+                                <span>totalRefunded</span>
+                                <strong id="sumTotalRefunded">-</strong>
+                            </div>
+                            <div class="result-item">
+                                <span>paymentCount</span>
+                                <strong id="sumPaymentCount">-</strong>
+                            </div>
+                            <div class="result-item">
+                                <span>refundCount</span>
+                                <strong id="sumRefundCount">-</strong>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== PAGE BOOKING SEARCH ==================== -->
+                <section class="page" id="page-booking-search">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Recherche par réservation (GET /api/payments/booking/{bookingId})</h3>
+                        </div>
+                        <form id="bookingSearchForm" class="search-bar" novalidate>
+                            <div class="form-group">
+                                <label for="searchBookingId">bookingId *</label>
+                                <input type="number" id="searchBookingId" min="1" required placeholder="Ex : 101">
+                            </div>
+                            <button type="submit" class="btn btn-primary">&#128269; Rechercher</button>
+                        </form>
+
+                        <div class="result-grid hidden" id="bookingSearchResult">
+                            <div class="result-item"><span>ID</span><strong id="bsId">-</strong></div>
+                            <div class="result-item"><span>BookingId</span><strong id="bsBookingId">-</strong></div>
+                            <div class="result-item"><span>PayerId</span><strong id="bsPayerId">-</strong></div>
+                            <div class="result-item"><span>Amount</span><strong id="bsAmount">-</strong></div>
+                            <div class="result-item"><span>CardLast4</span><strong id="bsCardLast4">-</strong></div>
+                            <div class="result-item"><span>Status</span><strong id="bsStatus">-</strong></div>
+                            <div class="result-item"><span>PaymentDate</span><strong id="bsPaymentDate">-</strong></div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="/payment-ui/app.js"></script>
+</body>
+</html>
